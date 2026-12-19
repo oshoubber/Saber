@@ -1,0 +1,301 @@
+//! Compiled only with --features qa. Runs offscreen with synthetic events,
+//! leaving the system pointer and the user's settings alone.
+use super::*;
+use std::cell::Cell;
+thread_local! {static STEP:Cell<u32>=const{Cell::new(0)};}
+#[derive(Debug)]
+struct Sample(PathBuf);
+impl DroppedFile for Sample {
+    fn path(&self) -> &Path {
+        &self.0
+    }
+    fn bytes(&self) -> Result<Vec<u8>, String> {
+        Err("The editor should stream from disk.".into())
+    }
+}
+pub(super) fn drive(app: &mut Studio, ctx: &Context, input: &mut RawInput) {
+    if std::env::var_os("SNIPMA_SCALE_TEST").is_some() {
+        scale_input(input);
+        return;
+    }
+    if let Some(dir) = std::env::var_os("SNIPMA_SWITCH_TEST") {
+        for event in &input.events {
+            if let Event::Key {
+                key,
+                pressed: true,
+                repeat: false,
+                ..
+            } = event
+            {
+                let name = match key {
+                    Key::A => "Aurora.mp4",
+                    Key::B => "Sunset.mp4",
+                    Key::D => "Bad.mp4",
+                    _ => continue,
+                };
+                input
+                    .dropped_files
+                    .push(Arc::new(Sample(PathBuf::from(&dir).join(name))));
+            }
+        }
+        input.focused = true;
+        return;
+    }
+    if std::env::var_os("SNIPMA_SCRUB_TEST").is_some() {
+        scrub_input(input);
+        return;
+    }
+    if std::env::var_os("SNIPMA_GLASS_TEST").is_some() {
+        glass_input(input);
+        return;
+    }
+    let Ok(file) = std::env::var("SNIPMA_SAMPLE") else {
+        return;
+    };
+    input.events.clear();
+    input.focused = true;
+    let i = STEP.get();
+    let mut next = i + 1;
+    let button = |pos, pressed| Event::PointerButton {
+        pos,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::NONE,
+    };
+    let key = |key| Event::Key {
+        key,
+        physical_key: Some(key),
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    };
+    let p = |x| pos2(x, 670.);
+    if i == 3 {
+        input.dropped_files.push(Arc::new(Sample(file.into())));
+    }
+    if i == 6 && app.session.is_none() && app.error.is_none() {
+        next = 6;
+    }
+    if (matches!(i, 85 | 155) && app.panel.is_some()) || (i == 191 && app.export.is_some()) {
+        ctx.request_repaint();
+        return;
+    }
+    match i {
+        10 | 18 | 23 | 28 => {
+            let x = match i {
+                10 => 54.,
+                18 => 1126.,
+                23 => 525.,
+                _ => 305.,
+            };
+            input.events.push(Event::PointerMoved(p(x)));
+        }
+        11 | 19 | 24 | 29 => {
+            let x = match i {
+                11 => 54.,
+                19 => 1126.,
+                24 => 525.,
+                _ => 305.,
+            };
+            input.events.push(button(p(x), true));
+        }
+        12..=15 => input
+            .events
+            .push(Event::PointerMoved(p(54. + 40. * (i - 11) as f32))),
+        16 => input.events.push(button(p(305.), false)),
+        20 => input.events.push(Event::PointerMoved(p(1000.))),
+        21 => input.events.push(button(p(863.), false)),
+        25 => input.events.push(button(p(525.), false)),
+        30 => input.events.push(Event::PointerMoved(p(-100.))),
+        31 => input.events.push(button(p(-200.), false)),
+        34 => input.events.push(key(Key::R)),
+        38 => input.events.push(key(Key::E)),
+        60 => input.events.push(key(Key::Escape)),
+        86 => app.show(ctx, Page::Settings),
+        103 => input.events.push(Event::PointerMoved(pos2(683., 371.))),
+        104 => input.events.push(button(pos2(683., 371.), true)),
+        105 => input.events.push(Event::PointerMoved(pos2(755., 371.))),
+        106 => input.events.push(button(pos2(1000., 371.), false)),
+        109 => input.events.push(Event::PointerMoved(pos2(730., 371.))),
+        110 => input.events.push(button(pos2(730., 371.), true)),
+        111 => input.events.push(button(pos2(730., 371.), false)),
+        115 => input.events.push(Event::PointerMoved(pos2(870., 348.))),
+        116 => input.events.push(button(pos2(870., 348.), true)),
+        117 => input.events.push(button(pos2(870., 348.), false)),
+        121 => input.events.push(Event::Text("66".into())),
+        122 => input.events.push(key(Key::Enter)),
+        130 => input.events.push(key(Key::Escape)),
+        158 => {
+            let mut e = key(Key::E);
+            if let Event::Key { modifiers, .. } = &mut e {
+                *modifiers = Modifiers::COMMAND;
+            }
+            input.events.push(e);
+        }
+        _ => {}
+    }
+    // A tap includes key-up. Otherwise egui recognizes the next E as a repeat.
+    if let Some(Event::Key { key, modifiers, .. }) = input.events.last().cloned() {
+        input.events.push(Event::Key {
+            key,
+            physical_key: Some(key),
+            modifiers,
+            pressed: false,
+            repeat: false,
+        });
+    }
+    if matches!(
+        i,
+        8 | 17 | 22 | 26 | 32 | 36 | 58 | 85 | 103 | 106 | 108 | 113 | 120 | 128 | 155 | 191
+    ) {
+        use std::io::Write;
+        let mut log = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open("interaction.log")
+            .unwrap();
+        let r = app
+            .session
+            .as_ref()
+            .map(|s| (s.range.start, s.range.end, s.position, s.drag));
+        writeln!(
+            log,
+            "step={i} range={r:?} dialog={} matte={} saved={} receipt={} err={:?}",
+            app.panel.is_some(),
+            app.settings.glass.percent(),
+            Preferences::load().glass.percent(),
+            app.receipt.is_some(),
+            app.error
+        )
+        .unwrap();
+    }
+    if i >= 192 || app.error.is_some() {
+        ctx.send_viewport_cmd(ViewportCommand::Close);
+    }
+    STEP.set(next);
+    ctx.request_repaint_after(std::time::Duration::from_millis(20));
+}
+
+// Send H to hover, L to leave or C for a same-frame tap. The test window
+// stays offscreen so Windows cursor movement cannot interrupt the sequence.
+fn glass_input(input: &mut RawInput) {
+    thread_local! {static OVER:Cell<bool>=const{Cell::new(false)};}
+    let mut tap = false;
+    for event in &input.events {
+        if let Event::Key {
+            key,
+            pressed: true,
+            repeat: false,
+            ..
+        } = event
+        {
+            match key {
+                Key::H => OVER.set(true),
+                Key::L => OVER.set(false),
+                Key::C => {
+                    OVER.set(true);
+                    tap = true;
+                }
+                _ => {}
+            }
+        }
+    }
+    input.focused = true;
+    input.events.clear();
+    let pos = if OVER.get() {
+        pos2(590., 250.)
+    } else {
+        pos2(300., 250.)
+    };
+    input.events.push(Event::PointerMoved(pos));
+    if tap {
+        for pressed in [true, false] {
+            input.events.push(Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            });
+        }
+    }
+}
+
+// The offscreen Win32 window cannot hold native pointer capture. Feed the
+// same events as a real thumb drag, including coalesced release positions.
+fn scale_input(input: &mut RawInput) {
+    input.focused = true;
+    let key = input.events.iter().find_map(|e| match e {
+        Event::Key {
+            key,
+            pressed: true,
+            repeat: false,
+            ..
+        } => Some(*key),
+        _ => None,
+    });
+    let Some(key) = key else { return };
+    let (x, y, buttons): (f32, f32, &[bool]) = match key {
+        Key::A => (836., 371., &[true]),
+        Key::B => (480., 371., &[false]),
+        Key::C => (488., 371., &[true]),
+        Key::D => (50., 371., &[false]),
+        Key::F => (335., 371., &[true]),
+        Key::G => (1070., 371., &[false]),
+        Key::H => (590., 371., &[true, false]),
+        Key::I => (833., 333., &[true, false]),
+        Key::J => {
+            input.events = vec![Event::Text("37".into())];
+            return;
+        }
+        Key::K => (858., 371., &[true, false]),
+        _ => return,
+    };
+    let pos = pos2(x, y);
+    input.events = vec![Event::PointerMoved(pos)];
+    for &pressed in buttons {
+        input.events.push(Event::PointerButton {
+            pos,
+            pressed,
+            button: PointerButton::Primary,
+            modifiers: Modifiers::NONE,
+        });
+    }
+}
+
+// Reproduce the same drag in both directions without taking over the desktop.
+fn scrub_input(input: &mut RawInput) {
+    let key = input.events.iter().find_map(|e| match e {
+        Event::Key {
+            key,
+            pressed: true,
+            repeat: false,
+            ..
+        } => Some(*key),
+        _ => None,
+    });
+    input.events.clear();
+    input.focused = true;
+    let Some(key) = key else { return };
+    let pos = pos2(
+        match key {
+            Key::A => 127.,
+            Key::B => 280.,
+            Key::C => 490.,
+            Key::D => 742.,
+            Key::E => 935.,
+            Key::F => 1011.,
+            Key::G | Key::H => 398.,
+            _ => return,
+        },
+        670.,
+    );
+    input.events.push(Event::PointerMoved(pos));
+    if matches!(key, Key::A | Key::H) {
+        input.events.push(Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed: key == Key::A,
+            modifiers: Modifiers::NONE,
+        });
+    }
+}

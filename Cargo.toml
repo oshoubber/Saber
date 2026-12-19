@@ -1,0 +1,36 @@
+[package]
+name = "snipma"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+qa = []
+
+[[bin]]
+name = "Snipma"
+path = "src/main.rs"
+
+[dependencies]
+desktop-buttons = { path = "vendor/controls" }
+eframe = { version = "=0.38.0", default-features = false, features = ["glow", "default_fonts", "accesskit", "clipboard"] }
+winit = { version = "0.30.13", default-features = false, features = ["rwh_06"] }
+rfd = { version = "0.15", default-features = false }
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Graphics_OpenGL",
+    "Win32_System_LibraryLoader", "Win32_UI_HiDpi", "Win32_UI_Shell",
+    "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"
+] }
+
+[build-dependencies]
+png = "0.18"
+
+[patch.crates-io]
+accesskit_winit = { path = "vendor/accesskit_winit" }
+
+[profile.release]
+opt-level = 2
+strip = true
+
+[profile.dev]
+debug = 0
