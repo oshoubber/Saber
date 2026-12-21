@@ -1,6 +1,6 @@
-Snipma third-party notices
+Saber third-party notices
 Cargo target x86_64-pc-windows-msvc
-Cargo.lock SHA-256 2E7269599908397B692D05A81132C23EE728AD3621412E346C7140749841ADAF
+Cargo.lock SHA-256 9E4420E93527EED1A3A0024A871F16BAE25E9F0321E25A675178EC3E27D0C4CB
 
 The Cargo inventory includes normal and build dependencies for this target.
 License expressions are from package metadata. Notices that differ only in spacing are shared.

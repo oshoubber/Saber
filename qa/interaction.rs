@@ -14,11 +14,11 @@ impl DroppedFile for Sample {
     }
 }
 pub(super) fn drive(app: &mut Studio, ctx: &Context, input: &mut RawInput) {
-    if std::env::var_os("SNIPMA_SCALE_TEST").is_some() {
+    if std::env::var_os("SABER_SCALE_TEST").is_some() {
         scale_input(input);
         return;
     }
-    if let Some(dir) = std::env::var_os("SNIPMA_SWITCH_TEST") {
+    if let Some(dir) = std::env::var_os("SABER_SWITCH_TEST") {
         for event in &input.events {
             if let Event::Key {
                 key,
@@ -41,15 +41,15 @@ pub(super) fn drive(app: &mut Studio, ctx: &Context, input: &mut RawInput) {
         input.focused = true;
         return;
     }
-    if std::env::var_os("SNIPMA_SCRUB_TEST").is_some() {
+    if std::env::var_os("SABER_SCRUB_TEST").is_some() {
         scrub_input(input);
         return;
     }
-    if std::env::var_os("SNIPMA_GLASS_TEST").is_some() {
+    if std::env::var_os("SABER_GLASS_TEST").is_some() {
         glass_input(input);
         return;
     }
-    let Ok(file) = std::env::var("SNIPMA_SAMPLE") else {
+    let Ok(file) = std::env::var("SABER_SAMPLE") else {
         return;
     };
     input.events.clear();

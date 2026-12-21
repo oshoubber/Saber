@@ -65,7 +65,7 @@ thread_local! {
 pub fn attach(cc: &eframe::CreationContext<'_>) -> Result<(), String> {
     use windows_sys::Win32::UI::Input::{RAWINPUTDEVICE, RIDEV_REMOVE, RegisterRawInputDevices};
     // winit also registers for raw relative motion on its hidden thread window.
-    // Snipma only uses absolute pointer coordinates. Remove the duplicate mouse
+    // Saber only uses absolute pointer coordinates. Remove the duplicate mouse
     // feed for this process, leaving normal mouse, pen and keyboard messages.
     let mouse = RAWINPUTDEVICE {
         usUsagePage: 1,
@@ -78,13 +78,13 @@ pub fn attach(cc: &eframe::CreationContext<'_>) -> Result<(), String> {
     unsafe {
         RegisterRawInputDevices(&mouse, 1, size_of::<RAWINPUTDEVICE>() as u32);
     }
-    let window = cc.winit_window().ok_or("Missing Snipma window")?;
+    let window = cc.winit_window().ok_or("Missing Saber window")?;
     // winit's frameless shadow shifts the client area down one physical pixel.
     // Let the transparent surface own the entire outline, including the last row.
     window.set_undecorated_shadow(false);
     let handle = window.window_handle().map_err(|error| error.to_string())?;
     let RawWindowHandle::Win32(handle) = handle.as_raw() else {
-        return Err("Snipma’s native caption requires a Win32 window".into());
+        return Err("Saber’s native caption requires a Win32 window".into());
     };
     let hwnd = handle.hwnd.get() as *mut c_void;
     for (attribute, value) in [
@@ -100,7 +100,7 @@ pub fn attach(cc: &eframe::CreationContext<'_>) -> Result<(), String> {
     }
     // eframe creates the application on the thread that owns this HWND.
     if unsafe { SetWindowSubclass(hwnd, Some(window_proc), SUBCLASS_ID, 0) } == 0 {
-        return Err("Windows could not install the Snipma window subclass".into());
+        return Err("Windows could not install the Saber window subclass".into());
     }
     CAPTION.set(CaptionState {
         hwnd,

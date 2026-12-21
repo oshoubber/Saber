@@ -45,7 +45,7 @@ impl Preferences {
     fn path() -> Option<PathBuf> {
         Some(
             PathBuf::from(std::env::var_os("LOCALAPPDATA")?)
-                .join("Snipma")
+                .join("Saber")
                 .join("settings.txt"),
         )
     }
@@ -202,7 +202,7 @@ impl Studio {
         }
         self.pause();
         if let Some(path) = rfd::FileDialog::new()
-            .set_title("Open a video in Snipma")
+            .set_title("Open a video in Saber")
             .add_filter(
                 "Video",
                 &[
@@ -534,7 +534,7 @@ impl Studio {
         let y = 32.;
         let w = r.width();
         symbol(&p, pos2(35., y), Icon::Logo, 25., WHITE);
-        title(&p, 56., y - 0.5, "Snipma", 20.);
+        title(&p, 56., y - 0.5, "Saber", 20.);
         if let Some(s) = &self.session {
             fit(
                 &p,

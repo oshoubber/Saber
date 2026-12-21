@@ -2,7 +2,7 @@ $ErrorActionPreference="Stop"
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
-public static class SnipmaHandlers {
+public static class SaberHandlers {
   [ComImport, Guid("F04061AC-1659-4a3f-A954-775AA57FC083"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
   public interface Handler {
     void GetName([MarshalAs(UnmanagedType.LPWStr)]out string name);
@@ -23,11 +23,11 @@ public static class SnipmaHandlers {
       try {
        string name,label;
        entry.GetName(out name);entry.GetUIName(out label);
-       if((name+" "+label).IndexOf("Snipma",StringComparison.OrdinalIgnoreCase)>=0) return ext+" "+label+" "+name;
+       if((name+" "+label).IndexOf("Saber",StringComparison.OrdinalIgnoreCase)>=0) return ext+" "+label+" "+name;
       } catch (COMException) {}
     }
     return ext+" missing";
   }
 }
 '@
-foreach($ext in '.mp4','.mov','.webm','.mkv'){[SnipmaHandlers]::Find($ext)}
+foreach($ext in '.mp4','.mov','.webm','.mkv'){[SaberHandlers]::Find($ext)}

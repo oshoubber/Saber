@@ -153,7 +153,7 @@ if ($lockHash -ne (Get-FileHash -LiteralPath $lockfile -Algorithm SHA256).Hash) 
 
 $output = [Collections.Generic.List[string]]::new()
 $output.AddRange([string[]] @(
-    'Snipma third-party notices'
+    'Saber third-party notices'
     "Cargo target $target"
     "Cargo.lock SHA-256 $lockHash"
     ''

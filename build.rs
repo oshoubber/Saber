@@ -10,8 +10,8 @@ fn main() {
         return;
     }
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
-    let source = out.join("snipma.rc");
-    let res = out.join("snipma.res");
+    let source = out.join("saber.rc");
+    let res = out.join("saber.res");
     let version = env!("CARGO_PKG_VERSION");
     let numeric = format!(
         "{},{},{},0",
@@ -33,10 +33,10 @@ BEGIN
     BEGIN
         BLOCK "040904B0"
         BEGIN
-            VALUE "FileDescription", "Snipma"
+            VALUE "FileDescription", "Saber"
             VALUE "FileVersion", "{version}"
-            VALUE "OriginalFilename", "Snipma.exe"
-            VALUE "ProductName", "Snipma"
+            VALUE "OriginalFilename", "Saber.exe"
+            VALUE "ProductName", "Saber"
             VALUE "ProductVersion", "{version}"
         END
     END
@@ -67,7 +67,7 @@ END
             .arg(&res)
             .arg(source)
             .status()
-            .expect("Windows SDK resource compiler is required to embed Snipma's icon")
+            .expect("Windows SDK resource compiler is required to embed Saber's icon")
             .success()
     );
     println!("cargo:rustc-link-arg-bins={}", res.display());

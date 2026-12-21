@@ -57,7 +57,7 @@ pub fn generate() -> PathBuf {
         data.extend(image);
     }
     ico.extend(data);
-    let path = dir.join("snipma.ico");
+    let path = dir.join("saber.ico");
     fs::write(&path, ico).unwrap();
     path
 }

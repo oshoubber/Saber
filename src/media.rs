@@ -170,7 +170,7 @@ fn ffmpeg() -> Result<Command, String> {
     let root = std::env::current_exe().map_err(|e| e.to_string())?;
     let exe = root.with_file_name("engines").join("ffmpeg.exe");
     if !exe.is_file() {
-        return Err("Missing engines\\ffmpeg.exe beside Snipma. Restore the app folder.".into());
+        return Err("Missing engines\\ffmpeg.exe beside Saber. Restore the app folder.".into());
     }
     let mut cmd = Command::new(exe);
     cmd.creation_flags(0x08000000).stdin(Stdio::null()).args([
@@ -501,7 +501,7 @@ impl Job {
         let mut last = String::new();
         // A new directory is our exclusive staging area on the same volume.
         let dir = self.folder.join(format!(
-            ".snipma-{}-{}",
+            ".saber-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -572,7 +572,7 @@ mod tests {
     use super::*;
     #[test]
     fn never_overwrite() {
-        let base = std::env::temp_dir().join(format!("snipma-test-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("saber-test-{}", std::process::id()));
         fs::create_dir(&base).unwrap();
         let a = base.join("a");
         let b = base.join("b");

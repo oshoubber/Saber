@@ -31,7 +31,7 @@ fn main() -> eframe::Result {
         .with_taskbar(false)
         .with_active(false);
     eframe::run_native(
-        "Snipma",
+        "Saber",
         eframe::NativeOptions {
             viewport,
             centered: !cfg!(feature = "qa"),

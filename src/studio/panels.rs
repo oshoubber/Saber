@@ -121,7 +121,7 @@ impl Studio {
             13.,
             SOFT,
         );
-        title(&p, x, y + 154., "About Snipma", 17.);
+        title(&p, x, y + 154., "About Saber", 17.);
         text(
             &p,
             x,

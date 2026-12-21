@@ -1,17 +1,17 @@
 $ErrorActionPreference='Stop'
-$results=Join-Path $PSScriptRoot '..\target\qa-snip1'
+$results=Join-Path $PSScriptRoot '..\target\qa-saber'
 New-Item -ItemType Directory -Force -Path $results | Out-Null
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 Add-Type @'
 using System;
 using System.Runtime.InteropServices;
-public static class SnipmaQA {
+public static class SaberQA {
  public delegate bool Visit(IntPtr h,IntPtr n);
  [DllImport("user32.dll")] public static extern bool EnumWindows(Visit cb, IntPtr n);
  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr h, System.Text.StringBuilder b,int n);
  public static IntPtr Find(int pid){
     IntPtr result=IntPtr.Zero;
-    EnumWindows((h,n)=>{int id=0;GetWindowThreadProcessId(h,out id); if(id==pid){var b=new System.Text.StringBuilder(4096);GetWindowTextW(h,b,4096);if(b.ToString().StartsWith("Snipma")){result=h;return false;}}return true;},IntPtr.Zero);return result;
+    EnumWindows((h,n)=>{int id=0;GetWindowThreadProcessId(h,out id); if(id==pid){var b=new System.Text.StringBuilder(4096);GetWindowTextW(h,b,4096);if(b.ToString().StartsWith("Saber")){result=h;return false;}}return true;},IntPtr.Zero);return result;
  }
  [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr v);
  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h,[Out]int[] r);
@@ -40,65 +40,65 @@ public static class SnipmaQA {
  [DllImport("user32.dll")] public static extern uint MapVirtualKeyW(uint vkey,uint code);
 }
 '@
-[void][SnipmaQA]::SetThreadDpiAwarenessContext(-4)
-function Start-SnipmaTest([string]$file,[switch]$Demo,[string[]]$Reports){
+[void][SaberQA]::SetThreadDpiAwarenessContext(-4)
+function Start-SaberTest([string]$file,[switch]$Demo,[string[]]$Reports){
     $options=@{}
     if($Demo){$options.ArgumentList='--demo'}
     if($Reports){
         $options.ArgumentList = ($Reports | ForEach-Object { '"' + (Resolve-Path -LiteralPath $_).Path + '"' }) -join ' '
     }
     $script:app=Start-Process -FilePath $file -WorkingDirectory $env:TEMP -PassThru -WindowStyle Hidden @options
-        for($i=0;$i -lt 90;$i++){Start-Sleep -Milliseconds 100;$app.Refresh();if($app.HasExited){throw "App exited $($app.ExitCode)"};if([SnipmaQA]::Find($app.Id)){break}}
-    $script:hwnd=[SnipmaQA]::Find($app.Id)
+        for($i=0;$i -lt 90;$i++){Start-Sleep -Milliseconds 100;$app.Refresh();if($app.HasExited){throw "App exited $($app.ExitCode)"};if([SaberQA]::Find($app.Id)){break}}
+    $script:hwnd=[SaberQA]::Find($app.Id)
     if(!$hwnd){throw 'No test window'}
-    [void][SnipmaQA]::ShowWindow($hwnd,4);$script:dpi=[SnipmaQA]::GetDpiForWindow($hwnd)/96
+    [void][SaberQA]::ShowWindow($hwnd,4);$script:dpi=[SaberQA]::GetDpiForWindow($hwnd)/96
 
     Start-Sleep -Milliseconds 600
-    "Snipma PID $($app.Id), scaling $dpi, bounds $(Get-SnipmaBounds)"
+    "Saber PID $($app.Id), scaling $dpi, bounds $(Get-SaberBounds)"
 }
-function Get-SnipmaBounds{
+function Get-SaberBounds{
     $r=[int[]]::new(4)
-    if(![SnipmaQA]::GetWindowRect($hwnd,$r)){throw 'No window bounds'}
+    if(![SaberQA]::GetWindowRect($hwnd,$r)){throw 'No window bounds'}
     $r
 }
-function Save-SnipmaView([string]$label,[int]$delay=490){
+function Save-SaberView([string]$label,[int]$delay=490){
     Start-Sleep -Milliseconds $delay
-    $r=Get-SnipmaBounds
+    $r=Get-SaberBounds
     $w=$r[2]-$r[0];$height=$r[3]-$r[1]
     $im=[Drawing.Bitmap]::new($w,$height)
     $g=[Drawing.Graphics]::FromImage($im)
     try{
         $dc=$g.GetHdc()
-        try{if(![SnipmaQA]::PrintWindow($hwnd,$dc,2)){throw 'PrintWindow failed'}}finally{$g.ReleaseHdc($dc)}
+        try{if(![SaberQA]::PrintWindow($hwnd,$dc,2)){throw 'PrintWindow failed'}}finally{$g.ReleaseHdc($dc)}
         $im.Save("$results/$label.png",[Drawing.Imaging.ImageFormat]::Png)
     }finally{$g.Dispose();$im.Dispose()}
 }
-function Set-SnipmaBounds([int]$w,[int]$height){
-    [void][SnipmaQA]::SetWindowPos($hwnd,0,0,0,[int]($w*$dpi),[int]($height*$dpi),0x16)
+function Set-SaberBounds([int]$w,[int]$height){
+    [void][SaberQA]::SetWindowPos($hwnd,0,0,0,[int]($w*$dpi),[int]($height*$dpi),0x16)
     Start-Sleep -Milliseconds 250
 }
-function Stop-SnipmaTest{
+function Stop-SaberTest{
     if(!$app.HasExited){
         $app.Refresh()
-        if($hwnd){[void][SnipmaQA]::PostMessageW($hwnd,16,0,0)}else{[void]$app.CloseMainWindow()}
+        if($hwnd){[void][SaberQA]::PostMessageW($hwnd,16,0,0)}else{[void]$app.CloseMainWindow()}
         if(!$app.WaitForExit(4000)){throw "Test process $($app.Id) did not close."}
     }
 }
 
-function Send-SnipmaKey([int]$vk){
-    $scan=([SnipmaQA]::MapVirtualKeyW($vk,0) -shl 16) -bor 1
-    [void][SnipmaQA]::PostMessageW($hwnd,256,$vk,$scan)
+function Send-SaberKey([int]$vk){
+    $scan=([SaberQA]::MapVirtualKeyW($vk,0) -shl 16) -bor 1
+    [void][SaberQA]::PostMessageW($hwnd,256,$vk,$scan)
     Start-Sleep -Milliseconds 60
-    [void][SnipmaQA]::PostMessageW($hwnd,257,$vk,([long]$scan -bor 3221225472))
+    [void][SaberQA]::PostMessageW($hwnd,257,$vk,([long]$scan -bor 3221225472))
     Start-Sleep -Milliseconds 160
 }
-function Move-SnipmaPointer([int]$x,[int]$y){
+function Move-SaberPointer([int]$x,[int]$y){
     $pos=([int]($y*$dpi) -shl 16) -bor [int]($x*$dpi)
-    [void][SnipmaQA]::PostMessageW($hwnd,512,0,$pos)
+    [void][SaberQA]::PostMessageW($hwnd,512,0,$pos)
     Start-Sleep -Milliseconds 70
 }
-function Invoke-SnipmaClick([int]$x,[int]$y){
+function Invoke-SaberClick([int]$x,[int]$y){
     $pos=([int]($y*$dpi) -shl 16) -bor [int]($x*$dpi)
-    [SnipmaQA]::Click($hwnd,$pos)
+    [SaberQA]::Click($hwnd,$pos)
     Start-Sleep -Milliseconds 240
 }

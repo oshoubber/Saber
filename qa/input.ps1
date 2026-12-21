@@ -10,25 +10,25 @@ try{
     New-Item -Type Directory -Path $run | Out-Null
     New-Item -Type Directory -Path "$run\engines" | Out-Null
     Copy-Item -LiteralPath 'dist\engines\ffmpeg.exe' -Destination "$run\engines"
-    Copy-Item -LiteralPath 'target\release\Snipma.exe' -Destination "$run\Interaction.exe"
-    $env:SNIPMA_SAMPLE=Join-Path $run 'Markers.mp4'
-    & .\dist\engines\ffmpeg.exe -v error -f lavfi -i testsrc2=size=640x360:rate=30 -t 14 -c:v libx264 -preset ultrafast $env:SNIPMA_SAMPLE
+    Copy-Item -LiteralPath 'target\release\Saber.exe' -Destination "$run\Interaction.exe"
+    $env:SABER_SAMPLE=Join-Path $run 'Markers.mp4'
+    & .\dist\engines\ffmpeg.exe -v error -f lavfi -i testsrc2=size=640x360:rate=30 -t 14 -c:v libx264 -preset ultrafast $env:SABER_SAMPLE
     if($LASTEXITCODE){throw 'Fixture creation failed'}
     $env:LOCALAPPDATA=Join-Path $run 'test-profile'
     $env:Path="$pwd\dist;$env:Path"
     $app=Start-Process -FilePath "$run\Interaction.exe" -WorkingDirectory $run -WindowStyle Hidden -PassThru
     for($n=0;$n -lt 60 -and !$app.HasExited;$n++){
-        $hwnd=[SnipmaQA]::Find($app.Id)
+        $hwnd=[SaberQA]::Find($app.Id)
         if($hwnd){break}
         Start-Sleep -Milliseconds 50
     }
     if(!$hwnd){throw 'Missing offscreen window'}
-    [void][SnipmaQA]::ShowWindow($hwnd,4)
+    [void][SaberQA]::ShowWindow($hwnd,4)
     for($n=0;$n -lt 240 -and !$app.HasExited;$n++){
-        [void][SnipmaQA]::PostMessageW($hwnd,512,0,100+$n)
+        [void][SaberQA]::PostMessageW($hwnd,512,0,100+$n)
         Start-Sleep -Milliseconds 30
     }
-    if(!$app.WaitForExit(2500)){Stop-SnipmaTest}
+    if(!$app.WaitForExit(2500)){Stop-SaberTest}
     Get-Content "$run\interaction.log"
     if(!(Select-String -LiteralPath "$run\interaction.log" -Pattern 'step=191 .*receipt=true err=None' -Quiet)){
         throw 'Quick export did not finish'
