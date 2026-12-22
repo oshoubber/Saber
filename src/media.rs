@@ -167,11 +167,7 @@ impl Drop for Task {
 }
 
 fn ffmpeg() -> Result<Command, String> {
-    let root = std::env::current_exe().map_err(|e| e.to_string())?;
-    let exe = root.with_file_name("engines").join("ffmpeg.exe");
-    if !exe.is_file() {
-        return Err("Missing engines\\ffmpeg.exe beside Saber. Restore the app folder.".into());
-    }
+    let exe = crate::runtime::folder().join("ffmpeg.exe");
     let mut cmd = Command::new(exe);
     cmd.creation_flags(0x08000000).stdin(Stdio::null()).args([
         "-nostdin",

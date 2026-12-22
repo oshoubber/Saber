@@ -181,7 +181,7 @@ for ($i = 0; $i -lt $texts.Count; $i++) {
 }
 
 $destination = Join-Path $assets 'notices.txt'
-$content = ($output -join "`n") + "`n"
+$content = (($output -join "`n") -replace '(?m)[ \t]+$', '') + "`n"
 # Leave the embedded file untouched on identical builds so Cargo can reuse it.
 if (![IO.File]::Exists($destination) -or ![string]::Equals([IO.File]::ReadAllText($destination), $content, [StringComparison]::Ordinal)) {
     [IO.File]::WriteAllText($destination, $content, [Text.UTF8Encoding]::new($false))

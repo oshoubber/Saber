@@ -1,6 +1,12 @@
-# Saber 0.1.0 local verification
+# Saber 0.2.0 single-file release checks
 
-Tested in Windows at 125% scaling on December 18 and 20, 2026. Keep the files in dist together. The ZIP contains the complete portable folder. Neither build is signed.
+- Start with only Saber.exe in a writable folder. Verify engine extraction in a fresh user profile with the --verify-runtime flag.
+- The standalone export test at 125% scaling preserved video and audio packets, matched decoded frames 151–300, and produced muted 320×180 H.264 and AAC-only exports.
+- A disposable 0.1.99 build with a separate test key restored the original EXE after a failed launch. A successful signed upgrade reopened a Unicode path with spaces, the 5–10 second trim, 10 second playhead and saved preferences. Production verification also rejects invalid Windows x64 images before handoff.
+- Run the release tests and the separate signing checks in docs/updates.md. The private release list check requires a signed-in Windows account.
+
+## Archived 0.1.0 verification
+Tested in Windows at 125% scaling on December 18 and 20, 2026. The original 0.1.0 build used a multi-file portable folder and ZIP.
 
 | Artifact | SHA-256 |
 | --- | --- |

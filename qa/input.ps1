@@ -4,18 +4,13 @@ $ErrorActionPreference='Stop'
 . "$PSScriptRoot/window.ps1"
 Push-Location (Resolve-Path "$PSScriptRoot\..")
 try{
-    cargo build --release --locked --features qa
-    if($LASTEXITCODE){throw 'QA build failed'}
     $run=Join-Path $results ("gestures-"+[guid]::NewGuid())
-    New-Item -Type Directory -Path $run | Out-Null
-    New-Item -Type Directory -Path "$run\engines" | Out-Null
-    Copy-Item -LiteralPath 'dist\engines\ffmpeg.exe' -Destination "$run\engines"
-    Copy-Item -LiteralPath 'target\release\Saber.exe' -Destination "$run\Interaction.exe"
+    .\package.ps1 -QA -OutputFile "$run\Interaction.exe"
     $env:SABER_SAMPLE=Join-Path $run 'Markers.mp4'
-    & .\dist\engines\ffmpeg.exe -v error -f lavfi -i testsrc2=size=640x360:rate=30 -t 14 -c:v libx264 -preset ultrafast $env:SABER_SAMPLE
+    & .\target\runtimes\ffmpeg.exe -v error -f lavfi -i testsrc2=size=640x360:rate=30 -t 14 -c:v libx264 -preset ultrafast $env:SABER_SAMPLE
     if($LASTEXITCODE){throw 'Fixture creation failed'}
     $env:LOCALAPPDATA=Join-Path $run 'test-profile'
-    $env:Path="$pwd\dist;$env:Path"
+
     $app=Start-Process -FilePath "$run\Interaction.exe" -WorkingDirectory $run -WindowStyle Hidden -PassThru
     for($n=0;$n -lt 60 -and !$app.HasExited;$n++){
         $hwnd=[SaberQA]::Find($app.Id)

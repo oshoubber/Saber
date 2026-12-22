@@ -4,7 +4,6 @@ param([string]$Executable=(Join-Path $PSScriptRoot 'Saber.exe'))
 $ErrorActionPreference='Stop'
 $exe=(Resolve-Path -LiteralPath $Executable).Path
 if([IO.Path]::GetFileName($exe) -ine 'Saber.exe'){throw 'Point to Saber.exe'}
-if(!(Test-Path (Join-Path (Split-Path $exe) 'libmpv-2.dll'))){throw 'Missing libmpv-2.dll'}
 $types='.mp4','.m4v','.mov','.mkv','.webm','.avi','.wmv','.flv','.mpg','.mpeg','.ts','.m2ts','.mts','.3gp','.ogv','.vob','.mxf'
 $classes=[Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Software\Classes')
 $command='"'+$exe+'" "%1"'

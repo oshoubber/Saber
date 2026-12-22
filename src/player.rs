@@ -51,8 +51,38 @@ struct Event {
 type Wake = Option<unsafe extern "C" fn(Handle)>;
 
 // Subset of the stable C ABI in mpv/client.h, render.h and render_gl.h.
-#[link(name = "libmpv-2", kind = "raw-dylib")]
-unsafe extern "C" {
+// Resolve exports only from the absolute, hash-checked DLL. The module stays
+// loaded for the lifetime of the player and all of its callback threads.
+macro_rules! mpv_api {
+    ($(fn $name:ident($($arg:ident:$ty:ty),*) $(-> $out:ty)?;)+) => {
+        struct Api { $($name:unsafe extern "C" fn($($ty),*) $(-> $out)?,)+ }
+        static API:std::sync::OnceLock<Api>=std::sync::OnceLock::new();
+        pub fn load(path:&std::path::Path)->std::io::Result<()>{
+            use std::os::windows::ffi::OsStrExt;
+            use windows_sys::Win32::System::LibraryLoader::*;
+            let name:Vec<_>=path.as_os_str().encode_wide().chain([0]).collect();
+            // SAFETY: the verified runtime's stable C ABI matches the declarations
+            // below. The path and symbol names are NUL terminated.
+            unsafe{
+                let lib=LoadLibraryExW(name.as_ptr(),null_mut(),LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_SYSTEM32);
+                if lib.is_null(){return Err(std::io::Error::last_os_error())}
+                let api=Api{
+                    $($name:{
+                        let proc=GetProcAddress(lib,concat!(stringify!($name),"\0").as_ptr()).ok_or_else(std::io::Error::last_os_error)?;
+                        std::mem::transmute::<unsafe extern "system" fn()->isize,unsafe extern "C" fn($($ty),*) $(-> $out)?>(proc)
+                    },)+
+                };
+                let _=API.set(api);
+            }
+            Ok(())
+        }
+        $(unsafe fn $name($($arg:$ty),*) $(-> $out)? {
+            // SAFETY: caller upholds the corresponding libmpv contract.
+            unsafe{(API.get().expect("media engine initialized").$name)($($arg),*)}
+        })+
+    }
+}
+mpv_api! {
     fn mpv_create() -> Handle;
     fn mpv_initialize(m: Handle) -> i32;
     fn mpv_set_option_string(m: Handle, k: *const c_char, v: *const c_char) -> i32;

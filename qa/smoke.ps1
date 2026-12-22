@@ -3,7 +3,7 @@ param([string]$AppFolder=(Join-Path $PSScriptRoot '..\dist'))
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot/window.ps1"
 $exe=(Resolve-Path (Join-Path $AppFolder 'Saber.exe')).Path
-$ff=Join-Path (Split-Path $exe) 'engines\ffmpeg.exe'
+$ff=Join-Path $PSScriptRoot '..\target\runtimes\ffmpeg.exe'
 $run=Join-Path $results ("smoke-"+[guid]::NewGuid())
 New-Item -Type Directory -Path $run | Out-Null
 $source=Join-Path $run 'Time + tone.mp4'
@@ -17,7 +17,7 @@ function Wait-SaberClip([string]$name){
             & $ff -v error -xerror -i $dest -f null -
             if($LASTEXITCODE){throw "Cannot decode $name"}
             "Decoded $name"
-            Start-Sleep -Milliseconds 360
+            Start-Sleep -Milliseconds 720
             return
         }
         Start-Sleep -Milliseconds 100
@@ -46,7 +46,7 @@ try{
     Send-SaberKey 69
     Start-Sleep -Milliseconds 300
     Invoke-SaberClick 837 256
-    Start-Sleep -Milliseconds 200
+    Start-Sleep -Milliseconds 375
     Invoke-SaberClick 766 325
     Invoke-SaberClick 790 607
     Start-Sleep -Milliseconds 250
@@ -70,7 +70,7 @@ try{
     Send-SaberKey 69
     Start-Sleep -Milliseconds 350
     Invoke-SaberClick 837 256
-    Start-Sleep -Milliseconds 200
+    Start-Sleep -Milliseconds 375
     Invoke-SaberClick 843 235
     Invoke-SaberClick 790 607
     Start-Sleep -Milliseconds 250

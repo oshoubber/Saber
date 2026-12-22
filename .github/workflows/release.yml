@@ -1,0 +1,113 @@
+name: Build and publish Saber
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: saber-stable
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'oshoubber/Saber' && github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Select a new stable version
+        id: version
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          if ($version -cnotmatch '^\d+\.\d+\.\d+$') { throw 'Expected a stable Cargo version' }
+          $tags = gh api --paginate "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name'
+          if ($LASTEXITCODE) {throw 'Could not list releases'}
+          foreach ($tag in $tags) {
+            if ($tag -cmatch '^v(\d+\.\d+\.\d+)$' -and [version]$Matches[1] -ge [version]$version) {
+              Write-Host "Already released $tag or newer. Skipping publication."
+              exit 0
+            }
+          }
+          "tag=v$version" >> $env:GITHUB_OUTPUT
+      - name: Test and package Windows x64
+        if: steps.version.outputs.tag != ''
+        shell: pwsh
+        run: |
+          rustup update stable --no-self-update
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          rustup default stable
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          rustup component add rustfmt clippy
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          cargo fetch --locked --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          cargo fmt --all -- --check
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          cargo test --locked --release
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          ./package.ps1
+          $app = Start-Process -FilePath "$pwd\dist\Saber.exe" -ArgumentList '--verify-runtime' -WorkingDirectory $env:RUNNER_TEMP -PassThru -Wait
+          if ($app.ExitCode) { throw "Engine verification failed" }
+      - uses: actions/upload-artifact@v6
+        if: steps.version.outputs.tag != ''
+        with:
+          name: Saber-Windows-x64
+          path: dist/Saber.exe
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: needs.build.outputs.tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.build.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          name: Saber-Windows-x64
+          path: dist
+      - name: Confirm version and test signer with disposable keys
+        run: |
+          test "v$(python -c 'import tomllib;print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')" = "$TAG"
+          node scripts/test-signing.mjs
+      - name: Verify public pin and sign the exact Windows build
+        env:
+          SABER_UPDATE_KEY: ${{ secrets.SABER_UPDATE_KEY }}
+        run: node scripts/sign-update.mjs "$TAG"
+      - name: Publish new stable version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$repo/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          tags=$(gh api --paginate "$repo/tags?per_page=100" --jq '.[].name')
+          if grep -Fxq "$TAG" <<< "$tags"; then echo "Tag already exists"; exit 1; fi
+          stable=$(gh api --paginate "$repo/releases?per_page=100" --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name')
+          while read -r prior; do
+            if [[ "$prior" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              test "$prior" != "$TAG"
+              test "$(printf '%s\n' "$prior" "$TAG" | sort -V | tail -1)" = "$TAG"
+            fi
+          done <<< "$stable"
+          test "$(gh api "$repo/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          (cd dist && sha256sum Saber.exe > Saber.exe.sha256)
+          notes=(--generate-notes)
+          if [[ -f "docs/releases/$TAG.md" ]]; then notes=(--notes-file "docs/releases/$TAG.md"); fi
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "Saber $TAG for Windows" "${notes[@]}" --latest \
+            dist/Saber.exe dist/Saber.exe.sha256 dist/update.json dist/update.json.sig

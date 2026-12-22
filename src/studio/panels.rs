@@ -28,7 +28,7 @@ impl Studio {
         }
         let busy = panel.progress_view;
         let (title_text, w, h) = match page {
-            Page::Settings => ("Settings", 692., 366.),
+            Page::Settings => ("Settings", 692., 454.),
             Page::Keys => ("Keyboard shortcuts", 650., 428.),
             Page::Export if busy => ("Exporting clip", 498., 224.),
             Page::Export if self.session.as_ref().is_some_and(|s| !s.options.video) => {
@@ -121,25 +121,16 @@ impl Studio {
             13.,
             SOFT,
         );
-        title(&p, x, y + 154., "About Saber", 17.);
-        text(
-            &p,
-            x,
-            y + 185.,
-            concat!("Version ", env!("CARGO_PKG_VERSION"), "   ·   Local build"),
-            14.,
-            SOFT,
-        );
+        self.about(ui, t, rect(x, y + 153., w, 178.));
         if button(
             ui,
             t,
-            rect(x, y + 211., w, 38.),
+            rect(right, y + 300., w, 38.),
             "Third-party notices",
             Kind::Secondary,
-        ) && let Ok(exe) = std::env::current_exe()
-        {
+        ) {
             let _ = std::process::Command::new("notepad.exe")
-                .arg(exe.with_file_name("notices.txt"))
+                .arg(crate::runtime::folder().join("notices.txt"))
                 .spawn();
         }
         title(&p, right, y + 9., "Liquid Glass", 17.);

@@ -48,12 +48,19 @@ function Start-SaberTest([string]$file,[switch]$Demo,[string[]]$Reports){
         $options.ArgumentList = ($Reports | ForEach-Object { '"' + (Resolve-Path -LiteralPath $_).Path + '"' }) -join ' '
     }
     $script:app=Start-Process -FilePath $file -WorkingDirectory $env:TEMP -PassThru -WindowStyle Hidden @options
-        for($i=0;$i -lt 90;$i++){Start-Sleep -Milliseconds 100;$app.Refresh();if($app.HasExited){throw "App exited $($app.ExitCode)"};if([SaberQA]::Find($app.Id)){break}}
+        for($i=0;$i -lt 90;$i++){Start-Sleep -Milliseconds 100;$app.Refresh();if($app.HasExited){throw "App exited $($app.ExitCode)"};$candidate=[SaberQA]::Find($app.Id)
+        $bounds=[int[]]::new(4)
+        if($candidate -and [SaberQA]::GetClientRect($candidate,$bounds) -and $bounds[2] -gt 400){
+            Start-Sleep -Milliseconds 200
+            if($candidate -eq [SaberQA]::Find($app.Id)){break}
+        }}
     $script:hwnd=[SaberQA]::Find($app.Id)
     if(!$hwnd){throw 'No test window'}
     [void][SaberQA]::ShowWindow($hwnd,4);$script:dpi=[SaberQA]::GetDpiForWindow($hwnd)/96
 
     Start-Sleep -Milliseconds 600
+    $script:hwnd=[SaberQA]::Find($app.Id)
+    $script:dpi=[SaberQA]::GetDpiForWindow($hwnd)/96
     "Saber PID $($app.Id), scaling $dpi, bounds $(Get-SaberBounds)"
 }
 function Get-SaberBounds{

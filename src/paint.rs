@@ -127,6 +127,7 @@ pub enum Icon {
     Fullscreen,
     Preview,
     Reset,
+    Download,
     Export,
     Folder,
     Layers,
@@ -261,6 +262,11 @@ pub fn symbol(p: &Painter, c: Pos2, icon: Icon, size: f32, ink: Color32) {
             line(&[(-6., -8.), (-9., -8.), (-9., 8.), (-6., 8.)]);
             line(&[(6., -8.), (9., -8.), (9., 8.), (6., 8.)]);
             solid(&[(-3., -5.), (5., 0.), (-3., 5.)]);
+        }
+        Download => {
+            line(&[(-8., 8.), (8., 8.)]);
+            line(&[(0., -9.), (0., 3.)]);
+            line(&[(-5., -2.), (0., 3.), (5., -2.)]);
         }
         Export => {
             line(&[(-9., 2.), (-9., 8.), (9., 8.), (9., 2.)]);

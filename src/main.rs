@@ -4,15 +4,50 @@ mod glass;
 mod media;
 mod paint;
 mod player;
+mod runtime;
 mod shell;
 mod studio;
+mod updater;
 use eframe::{
     egui::*,
     glow::{self, HasContext},
 };
 use std::path::PathBuf;
 fn main() -> eframe::Result {
-    let file = std::env::args_os().nth(1).map(PathBuf::from);
+    let arg = std::env::args_os().nth(1);
+    if arg.as_deref() == Some(std::ffi::OsStr::new("--install-update")) {
+        let args = std::env::args_os()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect::<Vec<_>>();
+        if updater::handoff::helper(&args).is_err() {
+            std::process::exit(1)
+        }
+        return Ok(());
+    }
+    if let Err(error) = runtime::initialize() {
+        if arg.as_deref() != Some(std::ffi::OsStr::new("--update-start")) {
+            let text: Vec<_> = format!("Unable to load Saber’s media engines.\n{error}")
+                .encode_utf16()
+                .chain([0])
+                .collect();
+            // SAFETY: Both strings are NUL terminated and live through the call.
+            unsafe {
+                windows_sys::Win32::UI::WindowsAndMessaging::MessageBoxW(
+                    std::ptr::null_mut(),
+                    text.as_ptr(),
+                    windows_sys::w!("Saber"),
+                    0x10,
+                );
+            }
+        }
+        std::process::exit(1);
+    }
+    if arg.as_deref() == Some(std::ffi::OsStr::new("--verify-runtime")) {
+        return Ok(());
+    }
+    let file = arg
+        .filter(|a| a != "--update-start" && a != "--update-rollback")
+        .map(PathBuf::from);
     let icon =
         eframe::icon_data::from_png_bytes(include_bytes!(concat!(env!("OUT_DIR"), "/mark.png")))
             .expect("built-in icon");
@@ -46,7 +81,13 @@ fn main() -> eframe::Result {
             let gpu = unsafe { gl.get_parameter_string(glow::RENDERER) };
             let glass = glass::Glass::create(gl)?;
             let player = player::Player::new(cc.egui_ctx.clone())?;
-            Ok(Box::new(studio::Studio::new(player, glass, gpu, file)))
+            Ok(Box::new(studio::Studio::new(
+                player,
+                glass,
+                gpu,
+                file,
+                &cc.egui_ctx,
+            )))
         }),
     )
 }

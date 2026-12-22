@@ -5,6 +5,7 @@ mod export;
 mod interaction;
 mod loading;
 mod panels;
+mod updates;
 
 use crate::{
     clip::{Encoding, Options, Range, Source, time},
@@ -113,6 +114,9 @@ impl Session {
     }
 }
 pub struct Studio {
+    updates: crate::updater::Client,
+    restored: Option<updates::Draft>,
+    ready: bool,
     player: Player,
     glass: Arc<Glass>,
     gpu: String,
@@ -140,12 +144,24 @@ pub struct Studio {
     ray_frame: Option<Instant>,
 }
 impl Studio {
-    pub fn new(player: Player, glass: Arc<Glass>, gpu: String, file: Option<PathBuf>) -> Self {
+    pub fn new(
+        player: Player,
+        glass: Arc<Glass>,
+        gpu: String,
+        file: Option<PathBuf>,
+        ctx: &Context,
+    ) -> Self {
+        let restored = crate::updater::handoff::restored_session()
+            .and_then(|s| serde_json::from_str::<updates::Draft>(&s).ok());
+        let file = file.or_else(|| restored.as_ref().map(|draft| draft.path.clone()));
         let settings = Preferences::load();
         Self {
             player,
             glass,
             gpu,
+            updates: crate::updater::Client::new(ctx),
+            ready: false,
+            restored,
             settings,
             saved: settings,
             system_motion: windows_motion(),
@@ -538,7 +554,7 @@ impl Studio {
         if let Some(s) = &self.session {
             fit(
                 &p,
-                rect(241., 10., w - 490., 44.),
+                rect(285., 10., w - 578., 44.),
                 &s.source.name(),
                 14.,
                 tone(
@@ -562,11 +578,25 @@ impl Studio {
         if icon_button(
             ui,
             t,
-            center(w - 222., y, 40., 40.),
+            center(w - 264., y, 40., 40.),
             Icon::Keys,
             "Keyboard shortcuts  ·  F1",
         ) {
             self.show(ui.ctx(), Page::Keys);
+        }
+        if let Some(version) = &self.updates.view.version {
+            let c = pos2(w - 222., y);
+            let clicked = icon_button(
+                ui,
+                t,
+                Rect::from_center_size(c, vec2(34., 34.)),
+                Icon::Download,
+                &format!("Update available · v{version}"),
+            );
+            p.circle_filled(c + vec2(12., -11.), 3., WHITE);
+            if clicked {
+                self.begin_update()
+            }
         }
         if Action::icon("Settings", Glyph::Gear)
             .show(ui, center(w - 178., y, 40., 40.), Id::unique("settings"), t)
@@ -833,6 +863,23 @@ impl eframe::App for Studio {
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         shell::pointer::update(&ctx);
+        self.updates
+            .poll(&ctx, self.export.is_none() && !self.pending(), || {
+                Ok(serde_json::to_string(
+                    &self
+                        .session
+                        .as_ref()
+                        .map(|s| updates::Draft::from_session(s, self.muted)),
+                )?)
+            });
+        let updating = self.updates.modal();
+        if updating
+            && self.updates.view.phase.busy()
+            && self.updates.view.phase != crate::updater::Phase::Restarting
+            && ctx.input(|i| i.viewport().close_requested())
+        {
+            ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+        }
         if ctx.input(|i| i.viewport().close_requested())
             && let Some(task) = &self.export
         {
@@ -843,15 +890,17 @@ impl eframe::App for Studio {
         let was_pending = self.pending();
         self.advance_load(&ctx, frame, ui.max_rect());
         self.poll(&ctx);
-        self.drag_over = ctx.input(|i| !i.raw.hovered_files.is_empty()) && self.panel.is_none();
-        if self.panel.is_none()
+        self.drag_over =
+            ctx.input(|i| !i.raw.hovered_files.is_empty()) && self.panel.is_none() && !updating;
+        if !updating
+            && self.panel.is_none()
             && let Some(path) =
                 ctx.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_path_buf()))
         {
             self.open(path);
         }
         if !self.pending() {
-            if !was_pending && self.requested.is_none() {
+            if !updating && !was_pending && self.requested.is_none() {
                 self.keyboard(&ctx);
             }
             if let Some(file) = self.requested.take() {
@@ -879,10 +928,13 @@ impl eframe::App for Studio {
         } else {
             self.ray_frame = None;
         }
-        shell::set_caption_state(self.fullscreen || self.panel.is_some(), ctx.zoom_factor());
+        shell::set_caption_state(
+            self.fullscreen || self.panel.is_some() || updating,
+            ctx.zoom_factor(),
+        );
         CentralPanel::no_frame().show(ui, |ui| {
             let r = ui.max_rect();
-            if self.panel.is_some() {
+            if updating || self.panel.is_some() {
                 ui.disable();
             }
             if !self.fullscreen {
@@ -919,7 +971,13 @@ impl eframe::App for Studio {
                 self.toast(ui, r);
             }
         });
-        if self.panel.is_some() {
+        if !self.ready && self.requested.is_none() && !self.pending() {
+            self.ready = true;
+            crate::updater::handoff::startup_ready();
+        }
+        if updating {
+            self.update_dialog(&ctx);
+        } else if self.panel.is_some() {
             self.dialog(&ctx);
         }
         if self.requested.is_some() && !self.pending() {

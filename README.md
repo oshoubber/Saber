@@ -1,6 +1,6 @@
 # Saber
 
-A local Windows x64 video trimmer. Extract the complete folder and launch **Saber.exe**. Keep the DLL and engines folder alongside it. You can drop a file onto the window or executable. To list the extracted copy in Explorer’s Open with menu, run Register-OpenWith.ps1 once from that copy. This leaves your defaults alone.
+[Download Saber.exe for Windows x64](https://github.com/oshoubber/Saber/releases/latest/download/Saber.exe) and run it from any writable folder. You only need this one file. Drop a recording onto the window or use Explorer’s **Open with** to choose Saber. Your videos stay on your PC.
 
 ## Make a clip
 
@@ -45,22 +45,23 @@ Press **E** to review the output and **Enter** to export. **Ctrl+E** uses the cu
 * A frame rate cap or file size limit selects H.264. For a silent display clip, turn off audio, choose a suitable resolution and cap the frame rate at 30 fps for H.264 Main. For sharing, the 10, 25 and 50 MB limits adjust bitrate and use stereo AAC when audio is enabled. Oversized results are rejected. Return to Automatic to clear both limits.
 * Exports use the selected video and audio streams. Other tracks, subtitles, chapters and embedded artwork are omitted by default. Compatible MP4 or MOV exports can keep detected cover art. Explorer may still generate a preview.
 
-The cog opens Settings. Changes to Clear–Matte and Reduce motion are stored under %LOCALAPPDATA%\Saber. This local build has no online updater. No account or upload is required.
+The cog opens Settings. Changes to Clear–Matte and Reduce motion are stored under %LOCALAPPDATA%\Saber. Settings → About Saber checks for stable releases daily. You can opt out or check manually. Click the update arrow to download, verify, and restart with your clip and trim restored. Close other windows of the same copy first. Private releases require repository access through an existing Git Credential Manager sign-in with Git for Windows. Editing works offline.
+
+**Coming from 0.1.0?** Download Saber.exe once and replace the old copy after closing it. The program verifies and caches the bundled media engines in %LOCALAPPDATA%\Saber\runtime. No DLL, separate FFmpeg install or ZIP is required. See [update and recovery instructions](docs/updates.md).
 
 ## Build from source
 
 Use a current stable x64 MSVC Rust toolchain, Visual Studio C++ Build Tools with Windows SDK, PowerShell 7 and 7-Zip. Open PowerShell at the project root.
 
 ```powershell
-./package.ps1 -Zip
-$env:Path = "$pwd\dist;$env:Path"
+./package.ps1
 cargo fmt --all -- --check
 cargo clippy --release --workspace --all-features --all-targets --locked -- -D warnings
 cargo test --release --workspace --locked
 cargo audit --deny unmaintained
 ```
 
-The first package step downloads the pinned media builds if absent and verifies SHA-256 values. Later builds reuse the verified binaries. Install cargo-audit separately for the final command. Run dist\Saber.exe. Building just the Rust target requires the runtime files beside the executable to use it as a standalone app.
+The first package step downloads the pinned media builds if absent and verifies SHA-256 values. Later builds reuse the verified binaries. Install cargo-audit separately for the final command. Run dist\Saber.exe. Use the packaged EXE. The raw Cargo target has no embedded media files.
 
 Two overlapping bands of light sweep in from each side, inspired by [React Bits Light Rays](https://www.reactbits.dev/c/backgrounds/light-rays). The glass plates stay extended. A soft aura moves around them while you hover over the stack or drag a file over the window. Click the stack to press the plates together and open the video picker. Turn on **Reduce motion** in Settings to keep the stack and lights still. Saber also respects the Windows animation setting.
 
@@ -75,6 +76,6 @@ The native egui/Glow application uses the same graphics context for Liquid Glass
 | Isometric glass, side lights and refraction | src/glass.glsl, src/glass.rs |
 | Windows caption, pointer filtering and icon | src/shell.rs, src/shell/pointer.rs, art.rs |
 
-The vendored desktop-buttons crate is the local design library snapshot with an enlarged slider hit area. The Windows AccessKit adapter and its upgrade check are documented in vendor/accesskit_winit. Rust notices are in notices.txt. Media licensing and source links are in engines/SOURCE.txt, engines/LICENSE, mpv-copyright.txt and mpv-gpl.txt. This is an unsigned local package. Review source distribution and licensing obligations before redistribution.
+The vendored desktop-buttons crate is the local design library snapshot with an enlarged slider hit area. The Windows AccessKit adapter and its upgrade check are documented in vendor/accesskit_winit. Settings opens notices.txt. The media engine cache also contains SOURCE.txt, LICENSE, mpv-copyright.txt and mpv-gpl.txt. The updater verifies a detached Ed25519 signature on release metadata. Windows Authenticode signing is separate. Review source distribution and licensing obligations before redistribution.
 
 The optional qa feature runs a synthetic file drop and drag sequence on an offscreen window. Build without this feature for regular use. See qa for test scripts.

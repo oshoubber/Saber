@@ -225,7 +225,7 @@ fn client_hit(point: POINT, window: WindowMetrics) -> Option<u32> {
             },
         );
     }
-    if window.modal_open || from_right < 252. || (125.0..240.0).contains(&x) {
+    if window.modal_open || from_right < 292. || (125.0..240.0).contains(&x) {
         return Some(HTCLIENT);
     }
     Some(HTCAPTION)
