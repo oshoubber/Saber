@@ -47,7 +47,7 @@ Press **E** to review the output and **Enter** to export. **Ctrl+E** uses the cu
 
 The cog opens Settings. Changes to Clear–Matte and Reduce motion are stored under %LOCALAPPDATA%\Saber. Settings → About Saber checks for stable releases daily. You can opt out or check manually. Click the update arrow to download, verify, and restart with your clip and trim restored. Close other windows of the same copy first. Private releases require repository access through an existing Git Credential Manager sign-in with Git for Windows. Editing works offline.
 
-**Coming from 0.1.0?** Download Saber.exe once and replace the old copy after closing it. The program verifies and caches the bundled media engines in %LOCALAPPDATA%\Saber\runtime. No DLL, separate FFmpeg install or ZIP is required. See [update and recovery instructions](docs/updates.md).
+**Coming from 0.1.0?** Download Saber.exe once and replace the old copy after closing it. The program verifies and caches the bundled media engines in %LOCALAPPDATA%\Saber\runtime. The first launch unpacks about 234 MB into that cache. Subsequent launches reuse the verified files. The EXE works offline without an installer, engine downloads or an external copy of 7-Zip. See [update and recovery instructions](docs/updates.md).
 
 ## Build from source
 
@@ -61,7 +61,7 @@ cargo test --release --workspace --locked
 cargo audit --deny unmaintained
 ```
 
-The first package step downloads the pinned media builds if absent and verifies SHA-256 values. Later builds reuse the verified binaries. Install cargo-audit separately for the final command. Run dist\Saber.exe. Use the packaged EXE. The raw Cargo target has no embedded media files.
+The first package step downloads the pinned media builds if absent and verifies SHA-256 values. It compresses FFmpeg 9.1 Essentials and libmpv together with the x86 BCJ filter and XZ. Later builds reuse the verified binaries and compressed stream. When changing an engine, update its hash and exact byte count in src/runtime.rs, the corresponding pins in package.ps1 and the upstream details in assets/SOURCE.txt. Test first launch with a fresh LOCALAPPDATA directory. Install cargo-audit separately for the final command. Run dist\Saber.exe. Use the packaged EXE. The raw Cargo target has no embedded media files.
 
 Two overlapping bands of light sweep in from each side, inspired by [React Bits Light Rays](https://www.reactbits.dev/c/backgrounds/light-rays). The glass plates stay extended. A soft aura moves around them while you hover over the stack or drag a file over the window. Click the stack to press the plates together and open the video picker. Turn on **Reduce motion** in Settings to keep the stack and lights still. Saber also respects the Windows animation setting.
 

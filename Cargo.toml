@@ -1,6 +1,6 @@
 [package]
 name = "saber"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 publish = false
 
@@ -15,6 +15,7 @@ path = "src/main.rs"
 ring = "0.17.14"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+lzma-rust2 = { version = "0.27", default-features = false, features = ["std", "optimization", "xz"] }
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 desktop-buttons = { path = "vendor/controls" }
 eframe = { version = "=0.38.0", default-features = false, features = ["glow", "default_fonts", "accesskit", "clipboard"] }
@@ -33,8 +34,16 @@ png = "0.18"
 accesskit_winit = { path = "vendor/accesskit_winit" }
 
 [profile.release]
-opt-level = 2
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
 strip = true
+
+# Keep the decompression and integrity checks fast during first use.
+[profile.release.package.lzma-rust2]
+opt-level = 3
+[profile.release.package.ring]
+opt-level = 3
 
 [profile.dev]
 debug = 0

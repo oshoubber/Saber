@@ -1,4 +1,22 @@
-# Saber 0.2.0 single-file release checks
+# Saber 0.2.1 compact offline build
+
+Windows x64, 125% scaling, local release build. Times measure process start through --verify-runtime exit, including engine checks and loading the DLL. The fresh run used a new LOCALAPPDATA folder. Each cached figure is the median of three subsequent runs. They exclude the editor and the first video frame.
+
+| Measurement | 0.2.0 published | 0.2.1 local |
+| --- | ---: | ---: |
+| Standalone EXE in bytes | 189,149,607 | 64,991,052 |
+| Extracted runtime in bytes | 354,757,953 | 234,285,108 |
+| First runtime check | 1,790 ms | 3,445 ms |
+| Cached runtime check | 274 ms | 199 ms |
+
+Local EXE SHA-256 is 39251C88829716397231B5C2A3217D4A8DB03E4D929D736DD8B59AA1D21C58C0. Published builds have their own checksums.
+
+- FFmpeg Essentials produced matching decoded frame hashes on synthetic H.264, HEVC, AV1, VP9 and ProRes samples. It omits some specialist modules, including DVD directory input and external JPEG XL and AVS decoders. Playback still uses the same libmpv.
+- The standalone smoke test preserved original audio and video packets, matched the lossless trim against frames 151–300 and produced a silent 320×180 export and AAC-only audio. AV1 to H.264 succeeded on NVENC and libx264. The binary lists AMF and QSV, which were not hardware-tested here.
+- Two concurrent launches repaired a truncated test FFmpeg cache entry while preserving the already verified libmpv file.
+- Formatting, strict release Clippy, 28 offline tests, two GitHub discovery tests, signing fixtures and the dependency audit passed.
+
+## Archived 0.2.0 single-file release checks
 
 - Start with only Saber.exe in a writable folder. Verify engine extraction in a fresh user profile with the --verify-runtime flag.
 - The standalone export test at 125% scaling preserved video and audio packets, matched decoded frames 151–300, and produced muted 320×180 H.264 and AAC-only exports.

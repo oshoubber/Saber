@@ -1,15 +1,16 @@
 //! A packaged Saber.exe carries an appended ZIP. Only the two pinned engine
 //! files and license texts are unpacked, never a path supplied by the archive.
+use lzma_rust2::XzReader;
 use ring::digest::{Context, SHA256};
 use std::{
     fs::{self, File},
-    io::{self, Read},
+    io::{self, BufReader, Read},
     os::windows::fs::MetadataExt,
     path::{Path, PathBuf},
     sync::OnceLock,
 };
 const MPV: &str = "0CDEA144D82472C0FA7B74E6184D30CBEA123D2BCAD9F4F8DEC9BDED4FCCB62A";
-const FF: &str = "3AB4A9C404504EBFF6662D6A48661DB952F88EE7FB7D5949A711CAD7A763B2CF";
+const FF: &str = "ED8F66CB877087A96F5BBB40A2944F0E764F2AD8870D5CB647360D912E62BC07";
 static ROOT: OnceLock<PathBuf> = OnceLock::new();
 pub fn folder() -> &'static Path {
     ROOT.get().expect("Saber runtime initialized")
@@ -39,51 +40,79 @@ fn directory(path: &Path) -> io::Result<()> {
     }
     Ok(())
 }
-fn unpack(
-    zip: &mut zip::ZipArchive<File>,
-    root: &Path,
-    name: &str,
+// The XZ stream stores FFmpeg then libmpv. The fixed boundaries and hashes
+// come from these specific upstream builds, never from the archive.
+const ENGINES: [(&str, u64, &str); 2] = [
+    ("ffmpeg.exe", 110_590_976, FF),
+    ("libmpv-2.dll", 123_267_584, MPV),
+];
+
+fn regular_file(path: &Path) -> io::Result<bool> {
+    match fs::symlink_metadata(path) {
+        Ok(meta) if meta.is_file() && meta.file_attributes() & 0x400 == 0 => Ok(true),
+        Ok(_) => Err(io::Error::other("Unexpected runtime path.")),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
+fn install(
+    input: &mut impl Read,
+    dest: &Path,
+    size: u64,
     expected: Option<&str>,
 ) -> io::Result<()> {
-    let dest = root.join(name);
-    if let Ok(meta) = fs::symlink_metadata(&dest) {
-        if !meta.is_file() || meta.file_attributes() & 0x400 != 0 {
-            return Err(io::Error::other("Unexpected runtime path."));
-        }
-        if let Some(hash) = expected
-            && checksum(&dest)? == hash
-        {
-            return Ok(());
-        }
-    }
-    let mut entry = zip.by_name(name)?;
-    let limit = if expected.is_some() {
-        320 * 1024 * 1024
-    } else {
-        8 * 1024 * 1024
-    };
-    if !entry.is_file() || entry.is_symlink() || entry.size() > limit {
-        return Err(io::Error::other("Invalid runtime entry."));
-    }
     let tmp = dest.with_extension(format!("{}.tmp", std::process::id()));
     let mut out = File::create_new(&tmp)?;
     let result = (|| {
-        let n = io::copy(&mut entry.by_ref().take(limit + 1), &mut out)?;
+        let n = io::copy(&mut input.take(size), &mut out)?;
         out.sync_all()?;
         drop(out);
-        if n != entry.size() || expected.is_some_and(|s| checksum(&tmp).as_deref().ok() != Some(s))
-        {
+        if n != size || expected.is_some_and(|s| checksum(&tmp).as_deref().ok() != Some(s)) {
             return Err(io::Error::other(
                 "Damaged Saber runtime. Download Saber.exe again.",
             ));
         }
-        fs::rename(&tmp, &dest)
+        fs::rename(&tmp, dest)
     })();
     if result.is_err() {
         let _ = fs::remove_file(&tmp);
     }
     result
 }
+fn unpack_engines(zip: &mut zip::ZipArchive<File>, root: &Path) -> io::Result<()> {
+    let mut valid = [false; ENGINES.len()];
+    for (i, (name, size, digest)) in ENGINES.iter().enumerate() {
+        let dest = root.join(name);
+        valid[i] =
+            regular_file(&dest)? && dest.metadata()?.len() == *size && checksum(&dest)? == *digest;
+    }
+    if valid.iter().all(|v| *v) {
+        return Ok(());
+    }
+    let entry = zip.by_name("engines.xz")?;
+    if !entry.is_file() || entry.is_symlink() || entry.size() > 128 * 1024 * 1024 {
+        return Err(io::Error::other("Invalid engine archive."));
+    }
+    let mut stream = XzReader::new_mem_limit(
+        BufReader::with_capacity(256 * 1024, entry),
+        false,
+        160 * 1024,
+    );
+    for ((name, size, digest), cached) in ENGINES.into_iter().zip(valid) {
+        if cached {
+            // A second Saber process may already have the other engine open.
+            io::copy(&mut stream.by_ref().take(size), &mut io::sink())?;
+        } else {
+            install(&mut stream, &root.join(name), size, Some(digest))?;
+        }
+    }
+    if stream.read(&mut [0])? != 0 {
+        return Err(io::Error::other("Unexpected trailing engine data."));
+    }
+    Ok(())
+}
+
 pub fn initialize() -> io::Result<()> {
     let exe = std::env::current_exe()?;
     let base = PathBuf::from(
@@ -106,9 +135,7 @@ pub fn initialize() -> io::Result<()> {
             .truncate(false)
             .open(root.join("cache.lock"))?;
         lock.lock()?;
-        for (name, hash) in [("libmpv-2.dll", MPV), ("ffmpeg.exe", FF)] {
-            unpack(&mut zip, &root, name, Some(hash))?;
-        }
+        unpack_engines(&mut zip, &root)?;
         for name in [
             "notices.txt",
             "mpv-gpl.txt",
@@ -117,10 +144,36 @@ pub fn initialize() -> io::Result<()> {
             "README.txt",
             "SOURCE.txt",
         ] {
-            unpack(&mut zip, &root, name, None)?;
+            let dest = root.join(name);
+            regular_file(&dest)?;
+            let mut entry = zip.by_name(name)?;
+            let size = entry.size();
+            if !entry.is_file() || entry.is_symlink() || size > 8 * 1024 * 1024 {
+                return Err(io::Error::other("Invalid runtime notice."));
+            }
+            install(&mut entry, &dest, size, None)?;
         }
     }
     crate::player::load(&root.join("libmpv-2.dll"))?;
     let _ = ROOT.set(root);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn damaged_engine_never_replaces_an_existing_file() {
+        let base = std::env::temp_dir().join(format!("saber-engine-{}", std::process::id()));
+        fs::create_dir(&base).unwrap();
+        let target = base.join("engine");
+        fs::write(&target, b"original").unwrap();
+        for data in [b"ab".as_slice(), b"bad"] {
+            assert!(install(&mut &data[..], &target, 3, Some(FF)).is_err());
+            assert_eq!(fs::read(&target).unwrap(), b"original");
+            assert_eq!(fs::read_dir(&base).unwrap().count(), 1);
+        }
+        fs::remove_file(target).unwrap();
+        fs::remove_dir(base).unwrap();
+    }
 }

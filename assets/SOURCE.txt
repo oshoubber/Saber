@@ -1,5 +1,5 @@
-Windows build: https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build.zip
-SHA-256 (archive): f9a83be8f97b8989a223a15e4af234accd0842bacf7c126af5a3aae759785e48
+Windows build: https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.7z
+SHA-256 (archive): 835b9a733445ba7a56a37a26cf7bde84e2f3ce7da2a8ec984276bb2abb1b922c
 FFmpeg source: https://github.com/FFmpeg/FFmpeg/tree/n9.1
 Build information and dependencies: https://www.gyan.dev/ffmpeg/builds/
 
@@ -7,4 +7,4 @@ libmpv for Windows: https://github.com/shinchiro/mpv-winbuild-cmake/releases/tag
 Archive: mpv-dev-x86_64-20261210-git-afd386480c.7z
 SHA-256 (archive): 9f7cb0c52e4e1297aa5ab2e33fe59273b81646a8d93b9361042d8d4c875d3af5
 Source: https://github.com/mpv-player/mpv/tree/afd386480c
-See mpv-copyright.txt, mpv-gpl.txt and notices.txt in the app folder.
+See mpv-copyright.txt, mpv-gpl.txt and notices.txt in the runtime cache.
