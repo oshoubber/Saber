@@ -1,6 +1,6 @@
 Saber third-party notices
 Cargo target x86_64-pc-windows-msvc
-Cargo.lock SHA-256 B54FE23BB2E89E650BE649C750A4379A24ECFF42D7F5056C86FAEFBBA001115D
+Cargo.lock SHA-256 393B36D12D746F73602CFD2C254F44DB49E7C8917AEF81632F6195BB8DC8AFB4
 
 The Cargo inventory includes normal and build dependencies for this target.
 License expressions are from package metadata. Notices that differ only in spacing are shared.
