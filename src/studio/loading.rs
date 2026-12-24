@@ -314,7 +314,13 @@ impl Studio {
             ),
         };
         if opacity > 0. {
-            shape.loading(&self.glass, p, if motion { elapsed } else { 0. }, opacity);
+            shape.loading(
+                &self.glass,
+                p,
+                if motion { elapsed } else { 0. },
+                opacity,
+                self.settings.glass.fraction(),
+            );
         }
         let label = if motion {
             // Don't flash a filename during a short, already completed load.

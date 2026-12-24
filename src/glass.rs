@@ -15,14 +15,21 @@ impl Crystal {
     const WIDTH: f32 = 280.;
     const SPACING: f32 = 32.;
 
-    pub fn loading(self, glass: &Arc<Glass>, painter: &Painter, elapsed: f32, alpha: f32) {
+    pub fn loading(
+        self,
+        glass: &Arc<Glass>,
+        painter: &Painter,
+        elapsed: f32,
+        alpha: f32,
+        matte: f32,
+    ) {
         let padding = 1.5;
         glass.paint(
             painter,
             Rect::from_center_size(self.bounds.center(), self.bounds.size() * padding),
             // Negative hover selects the separate loading choreography.
             [-Self::WIDTH * padding, Self::SPACING, alpha, -1.],
-            Color32::WHITE,
+            matte,
             elapsed,
         );
     }
@@ -48,6 +55,7 @@ impl Crystal {
         hover: f32,
         pressure: f32,
         elapsed: f32,
+        matte: f32,
     ) {
         // Give the glow room outside the hit area without scaling the artwork.
         let padding = 1.5;
@@ -61,7 +69,7 @@ impl Crystal {
                 1.,
                 hover,
             ],
-            Color32::WHITE,
+            matte,
             elapsed,
         );
     }
@@ -71,7 +79,9 @@ pub struct Glass {
     program: glow::Program,
     vao: glow::VertexArray,
 
-    accent: Option<glow::UniformLocation>,
+    backdrop: glow::Texture,
+    capture: Option<glow::UniformLocation>,
+    finish: Option<glow::UniformLocation>,
     window: Option<glow::UniformLocation>,
     pane: Option<glow::UniformLocation>,
     style: Option<glow::UniformLocation>,
@@ -131,7 +141,7 @@ impl Glass {
             painter,
             canvas,
             [-Crystal::WIDTH * 2.8, 0., opacity, spread],
-            Color32::WHITE,
+            0.,
             elapsed,
         );
     }
@@ -143,6 +153,21 @@ impl Glass {
             let vao = gl
                 .create_vertex_array()
                 .inspect_err(|_| gl.delete_program(program))?;
+            let backdrop = gl.create_texture().inspect_err(|_| {
+                gl.delete_vertex_array(vao);
+                gl.delete_program(program);
+            })?;
+            let previous = gl.get_parameter_texture(glow::TEXTURE_BINDING_2D);
+            gl.bind_texture(glow::TEXTURE_2D, Some(backdrop));
+            for (param, value) in [
+                (glow::TEXTURE_MIN_FILTER, glow::LINEAR_MIPMAP_LINEAR),
+                (glow::TEXTURE_MAG_FILTER, glow::LINEAR),
+                (glow::TEXTURE_WRAP_S, glow::CLAMP_TO_EDGE),
+                (glow::TEXTURE_WRAP_T, glow::CLAMP_TO_EDGE),
+            ] {
+                gl.tex_parameter_i32(glow::TEXTURE_2D, param, value as i32);
+            }
+            gl.bind_texture(glow::TEXTURE_2D, previous);
             let get = |s| gl.get_uniform_location(program, s);
             Ok(Arc::new(Self {
                 program,
@@ -150,7 +175,9 @@ impl Glass {
                 window: get("windowSize"),
                 pane: get("pane"),
                 style: get("style"),
-                accent: get("accent"),
+                backdrop,
+                capture: get("capture"),
+                finish: get("finish"),
             }))
         }
     }
@@ -159,6 +186,7 @@ impl Glass {
         unsafe {
             gl.delete_program(self.program);
             gl.delete_vertex_array(self.vao);
+            gl.delete_texture(self.backdrop);
         }
     }
     pub fn paint(
@@ -166,10 +194,10 @@ impl Glass {
         p: &Painter,
         r: Rect,
         style: [f32; 4],
-        accent: Color32,
+        matte: f32,
         ray_time: f32,
     ) {
-        let [radius, amount, opacity, matte] = style;
+        let [radius, amount, opacity, motion] = style;
         let g = self.clone();
         p.add(PaintCallback {
             rect: r,
@@ -190,16 +218,86 @@ impl Glass {
                         v.width_px as f32,
                         v.height_px as f32,
                     );
-                    gl.uniform_4_f32(g.style.as_ref(), radius, amount, opacity, matte);
-                    gl.uniform_3_f32(
-                        g.accent.as_ref(),
-                        accent.r() as f32 / 255.,
-                        accent.g() as f32 / 255.,
-                        accent.b() as f32 / 255.,
-                    );
+                    gl.uniform_4_f32(g.style.as_ref(), radius, amount, opacity, motion);
+                    gl.uniform_1_f32(g.finish.as_ref(), matte);
+                    // egui_glow selects texture unit zero. Snapshot at draw time,
+                    // after earlier layers (including mpv), before our own labels.
+                    // The light field and standalone halo never sample the scene.
+                    if amount > 0. {
+                        let Some([x, y, width, height]) = capture_bounds(
+                            info.screen_size_px,
+                            [v.left_px, v.from_bottom_px, v.width_px, v.height_px],
+                            info.pixels_per_point,
+                        ) else {
+                            return;
+                        };
+                        gl.bind_texture(glow::TEXTURE_2D, Some(g.backdrop));
+                        gl.copy_tex_image_2d(
+                            glow::TEXTURE_2D,
+                            0,
+                            glow::RGBA8,
+                            x,
+                            y,
+                            width,
+                            height,
+                            0,
+                        );
+                        let level = (1. + 20. * matte * info.pixels_per_point).log2().ceil() as i32;
+                        gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MAX_LEVEL, level);
+                        if level > 0 {
+                            gl.generate_mipmap(glow::TEXTURE_2D);
+                        }
+                        gl.uniform_4_f32(
+                            g.capture.as_ref(),
+                            x as f32,
+                            y as f32,
+                            width as f32,
+                            height as f32,
+                        );
+                    }
                     gl.draw_arrays(glow::TRIANGLES, 0, 3);
+                    if amount > 0. {
+                        gl.bind_texture(glow::TEXTURE_2D, None);
+                    }
                 }
             })),
         });
+    }
+}
+
+// OpenGL uses physical pixels from the bottom left. Leave a guard band for
+// the blur and refracted rim without ever copying outside the window.
+fn capture_bounds(
+    [w, h]: [u32; 2],
+    [x, y, width, height]: [i32; 4],
+    scale: f32,
+) -> Option<[i32; 4]> {
+    let pad = (48. * scale).ceil() as i32;
+    let left = (x - pad).max(0);
+    let bottom = (y - pad).max(0);
+    let right = (x + width + pad).min(w as i32);
+    let top = (y + height + pad).min(h as i32);
+    (right > left && top > bottom).then_some([left, bottom, right - left, top - bottom])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::capture_bounds;
+
+    #[test]
+    fn capture_extends_in_physical_pixels_and_clips_at_window_edges() {
+        assert_eq!(
+            capture_bounds([900, 700], [100, 90, 200, 100], 1.25),
+            Some([40, 30, 320, 220])
+        );
+        assert_eq!(
+            capture_bounds([900, 700], [-10, 4, 930, 400], 1.5),
+            Some([0, 0, 900, 476])
+        );
+        assert_eq!(
+            capture_bounds([900, 700], [850, 670, 100, 100], 1.),
+            Some([802, 622, 98, 78])
+        );
+        assert_eq!(capture_bounds([0, 0], [0, 0, 20, 20], 2.), None);
     }
 }

@@ -116,7 +116,7 @@ impl Studio {
         Modal::new(id)
             .area(Modal::default_area(id).fade_in(false))
             .frame(Frame::NONE)
-            .backdrop_color(Color32::from_black_alpha(175))
+            .backdrop_color(Color32::from_black_alpha(94))
             .show(ctx, |ui| {
                 let failed = matches!(v.phase, Phase::Failed(_));
                 let (_, r) = ui.allocate_space(vec2(464., if failed { 235. } else { 168. }));

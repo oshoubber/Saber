@@ -41,7 +41,7 @@ impl Studio {
         let result = Modal::new(id)
             .area(Modal::default_area(id).fade_in(false))
             .frame(Frame::NONE)
-            .backdrop_color(Color32::from_black_alpha((165. * alpha) as u8))
+            .backdrop_color(Color32::from_black_alpha((94. * alpha) as u8))
             .show(ctx, |ui| {
                 let (_, r) = ui.allocate_space(vec2(w, h));
                 if closing {
@@ -50,9 +50,6 @@ impl Studio {
                 ui.set_opacity(alpha);
                 let p = ui.painter().clone();
                 self.surface(&p, r, 24., alpha);
-                if matches!(page, Page::Export | Page::More) && !busy {
-                    p.rect_filled(r.shrink(1.), 23., tone(rgb(0xdce5f1), 0.065));
-                }
                 let x = r.left() + 28.;
                 let y = r.top();
                 title(&p, x, y + 40., title_text, 25.);
@@ -128,10 +125,12 @@ impl Studio {
             rect(right, y + 300., w, 38.),
             "Third-party notices",
             Kind::Secondary,
-        ) {
-            let _ = std::process::Command::new("notepad.exe")
-                .arg(crate::runtime::folder().join("notices.txt"))
-                .spawn();
+        ) && !shell::open_notices()
+        {
+            self.error = Some(
+                "Windows couldn’t open the notices. Check the default app for .txt files.".into(),
+            );
+            self.dismiss();
         }
         title(&p, right, y + 9., "Liquid Glass", 17.);
         self.settings

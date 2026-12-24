@@ -29,6 +29,12 @@ Open another video with the folder button, Ctrl+O or a drop. The glass stack lig
 
 During a drag, Saber uses smaller preview frames until you pause or release. It builds these in memory alongside the filmstrip, with up to 96 MiB of RGB samples per clip. Long or demanding recordings and sections still loading use direct seeks. Preview resolution and sampling never change the source, the marked times or the export settings.
 
+## Glass and notices
+
+Open Settings with **Ctrl+,** and drag **Glass finish**. Clear keeps the scene behind the glass sharp. Moving toward Matte progressively blurs the video or interface underneath while the controls stay sharp. The setting also applies to the glass stack and is saved when you release the slider.
+
+**Third-party notices** opens the bundled notices in your default text editor, even offline.
+
 ## Export clip
 
 Press **E** to review the output and **Enter** to export. **Ctrl+E** uses the current clip’s options immediately. Every newly opened video starts at 100% with its audio included when available.

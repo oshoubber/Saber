@@ -14,6 +14,10 @@ impl DroppedFile for Sample {
     }
 }
 pub(super) fn drive(app: &mut Studio, ctx: &Context, input: &mut RawInput) {
+    if let Some(dir) = std::env::var_os("SABER_FROST_TEST") {
+        frost_input(ctx, input, dir.into());
+        return;
+    }
     if std::env::var_os("SABER_SCALE_TEST").is_some() {
         scale_input(input);
         return;
@@ -174,6 +178,51 @@ pub(super) fn drive(app: &mut Studio, ctx: &Context, input: &mut RawInput) {
     }
     STEP.set(next);
     ctx.request_repaint_after(std::time::Duration::from_millis(20));
+}
+
+// Offscreen OpenGL windows can return a blank image to PrintWindow.
+// Request the composited frame instead, including the player and GL callbacks.
+fn frost_input(ctx: &Context, input: &mut RawInput, dir: PathBuf) {
+    input.focused = true;
+    let key = input.events.iter().find_map(|e| match e {
+        Event::Key {
+            key,
+            pressed: true,
+            repeat: false,
+            ..
+        } => Some(*key),
+        _ => None,
+    });
+    let Some(key) = key else { return };
+    let (pos, buttons): (_, &[bool]) = match key {
+        Key::S => (pos2(1002., 32.), &[true, false]),
+        Key::A => (pos2(627., 327.), &[true]),
+        Key::B => (pos2(760.5, 327.), &[]),
+        Key::D => (pos2(894., 327.), &[false]),
+        Key::F8 => {
+            ctx.request_screenshot(move |image| {
+                let mut data =
+                    format!("P6\n{} {}\n255\n", image.width(), image.height()).into_bytes();
+                for pixel in image.pixels() {
+                    data.extend_from_slice(&pixel.to_array()[..3]);
+                }
+                let tmp = dir.join("frame.tmp");
+                fs::write(&tmp, data).unwrap();
+                fs::rename(tmp, dir.join("frame.ppm")).unwrap();
+            });
+            return;
+        }
+        _ => return,
+    };
+    input.events = vec![Event::PointerMoved(pos)];
+    for &pressed in buttons {
+        input.events.push(Event::PointerButton {
+            pos,
+            pressed,
+            button: PointerButton::Primary,
+            modifiers: Modifiers::NONE,
+        });
+    }
 }
 
 // Send H to hover, L to leave or C for a same-frame tap. The test window

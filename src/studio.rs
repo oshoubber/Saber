@@ -191,6 +191,7 @@ impl Studio {
             system: System::Glass,
             variant: Variant::A,
             accent: WHITE,
+            glass_finish: self.settings.glass,
             motion: !self.settings.reduce_motion && self.system_motion,
         }
     }
@@ -198,8 +199,8 @@ impl Studio {
         self.glass.paint(
             p,
             r,
-            [radius, 0.25, alpha, self.settings.glass.fraction()],
-            WHITE,
+            [radius, 1., alpha, 0.],
+            self.settings.glass.fraction(),
             self.ray_time as f32,
         );
     }
@@ -706,6 +707,7 @@ impl Studio {
                 hover,
                 pressure,
                 self.ray_time as f32,
+                self.settings.glass.fraction(),
             );
         } else {
             crystal.paint(
@@ -714,6 +716,7 @@ impl Studio {
                 hover * (1. - 0.55 * pressure),
                 0.,
                 0.,
+                self.settings.glass.fraction(),
             );
         }
         if let Some(s) = elapsed {
@@ -947,7 +950,7 @@ impl eframe::App for Studio {
                         1.,
                         0.,
                     ],
-                    WHITE,
+                    0.,
                     self.ray_time as f32,
                 );
                 self.header(ui, r);

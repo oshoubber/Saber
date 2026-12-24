@@ -98,6 +98,7 @@ pub struct Theme {
     pub variant: Variant,
     pub accent: Color32,
     pub motion: bool,
+    pub glass_finish: GlassFinish,
 }
 impl Theme {
     pub fn new(system: System, variant: Variant) -> Self {
@@ -106,6 +107,7 @@ impl Theme {
             variant,
             accent: system.accent(),
             motion: true,
+            glass_finish: GlassFinish::default(),
         }
     }
     pub fn font(self, pt: f32) -> FontId {
@@ -417,7 +419,7 @@ fn material(t: Theme, kind: Kind, k: f32, d: f32) -> Face {
             let strength = [0.025, 0.24, 0.12][mode] + k * 0.105;
             face.fill = tone(
                 mix(rgb(0x070e11), a, strength),
-                [1., 0.93, 0.61][mode] + d * 0.15,
+                [0.53, 0.48, 0.34][mode] + t.glass_finish.fraction() * 0.29 + d * 0.12,
             );
             face.edge = mix(a, white, k * 0.5).gamma_multiply([1., 0.64, 0.72][mode]);
             face.ink = t.ink();
@@ -436,7 +438,7 @@ fn material(t: Theme, kind: Kind, k: f32, d: f32) -> Face {
         (System::Glass, false, _) => {
             face.fill = tone(
                 mix(mix(rgb(0x171e22), a, 0.046 + k * 0.11), deep, 0.35 * d),
-                0.85,
+                0.38 + 0.40 * t.glass_finish.fraction(),
             );
             face.edge = mix(mix(rgb(0x303942), a, 0.08), a, 0.51 * k);
             face.light = 0.24 + 0.27 * k;

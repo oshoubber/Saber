@@ -62,6 +62,26 @@ thread_local! {
     static CAPTION: Cell<CaptionState> = const { Cell::new(CaptionState::INITIAL) };
 }
 
+pub fn open_notices() -> bool {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
+    let target = crate::runtime::folder().join("notices.txt");
+    let wide: Vec<_> = target.as_os_str().encode_wide().chain([0]).collect();
+    // SAFETY: the target is NUL-terminated and lives through this call.
+    // Let Windows choose the user's default .txt editor.
+    let result = unsafe {
+        ShellExecuteW(
+            CAPTION.get().hwnd,
+            null(),
+            wide.as_ptr(),
+            null(),
+            null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    result as isize > 32
+}
+
 pub fn attach(cc: &eframe::CreationContext<'_>) -> Result<(), String> {
     use windows_sys::Win32::UI::Input::{RAWINPUTDEVICE, RIDEV_REMOVE, RegisterRawInputDevices};
     // winit also registers for raw relative motion on its hidden thread window.
