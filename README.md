@@ -2,6 +2,8 @@
 
 [Download Saber.exe for Windows x64](https://github.com/oshoubber/Saber/releases/latest/download/Saber.exe) and run it from any writable folder. You only need this one file. Drop a recording onto the window or use Explorer’s **Open with** to choose Saber. Your videos stay on your PC.
 
+The GitHub download is free. See the [Microsoft Store build guide](store/README.md) and [privacy policy](store/PRIVACY.md) for details about the two editions.
+
 ## Make a clip
 
 1. Click the glass stack, press Ctrl+O or drop a recording into Saber.
@@ -51,7 +53,7 @@ Press **E** to review the output and **Enter** to export. **Ctrl+E** uses the cu
 * A frame rate cap or file size limit selects H.264. For a silent display clip, turn off audio, choose a suitable resolution and cap the frame rate at 30 fps for H.264 Main. For sharing, the 10, 25 and 50 MB limits adjust bitrate and use stereo AAC when audio is enabled. Oversized results are rejected. Return to Automatic to clear both limits.
 * Exports use the selected video and audio streams. Other tracks, subtitles, chapters and embedded artwork are omitted by default. Compatible MP4 or MOV exports can keep detected cover art. Explorer may still generate a preview.
 
-The cog opens Settings. Changes to Clear–Matte and Reduce motion are stored under %LOCALAPPDATA%\Saber. Settings → About Saber checks for stable releases daily. You can opt out or check manually. Click the update arrow to download, verify, and restart with your clip and trim restored. Close other windows of the same copy first. Private releases require repository access through an existing Git Credential Manager sign-in with Git for Windows. Editing works offline.
+The cog opens Settings. Changes to Clear–Matte and Reduce motion are stored under %LOCALAPPDATA%\Saber. In the portable edition, Settings → About Saber checks for stable releases daily. You can opt out or check manually. Click the update arrow to download, verify, and restart with your clip and trim restored. Close other windows of the same copy first. Private releases require repository access through an existing Git Credential Manager sign-in with Git for Windows. Editing works offline.
 
 **Coming from 0.1.0?** Download Saber.exe once and replace the old copy after closing it. The program verifies and caches the bundled media engines in %LOCALAPPDATA%\Saber\runtime. The first launch unpacks about 234 MB into that cache. Subsequent launches reuse the verified files. The EXE works offline without an installer, engine downloads or an external copy of 7-Zip. See [update and recovery instructions](docs/updates.md).
 

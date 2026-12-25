@@ -7,6 +7,7 @@ mod player;
 mod runtime;
 mod shell;
 mod studio;
+#[cfg(feature = "portable")]
 mod updater;
 use eframe::{
     egui::*,
@@ -15,6 +16,7 @@ use eframe::{
 use std::path::PathBuf;
 fn main() -> eframe::Result {
     let arg = std::env::args_os().nth(1);
+    #[cfg(feature = "portable")]
     if arg.as_deref() == Some(std::ffi::OsStr::new("--install-update")) {
         let args = std::env::args_os()
             .map(|a| a.to_string_lossy().into_owned())
@@ -24,8 +26,13 @@ fn main() -> eframe::Result {
         }
         return Ok(());
     }
+    let verify = arg.as_deref() == Some(std::ffi::OsStr::new("--verify-runtime"));
     if let Err(error) = runtime::initialize() {
-        if arg.as_deref() != Some(std::ffi::OsStr::new("--update-start")) {
+        #[cfg(feature = "portable")]
+        let silent = verify || arg.as_deref() == Some(std::ffi::OsStr::new("--update-start"));
+        #[cfg(not(feature = "portable"))]
+        let silent = verify;
+        if !silent {
             let text: Vec<_> = format!("Unable to load Saber’s media engines.\n{error}")
                 .encode_utf16()
                 .chain([0])
@@ -42,12 +49,15 @@ fn main() -> eframe::Result {
         }
         std::process::exit(1);
     }
-    if arg.as_deref() == Some(std::ffi::OsStr::new("--verify-runtime")) {
+    if verify {
         return Ok(());
     }
+    #[cfg(feature = "portable")]
     let file = arg
         .filter(|a| a != "--update-start" && a != "--update-rollback")
         .map(PathBuf::from);
+    #[cfg(not(feature = "portable"))]
+    let file = arg.map(PathBuf::from);
     let icon =
         eframe::icon_data::from_png_bytes(include_bytes!(concat!(env!("OUT_DIR"), "/mark.png")))
             .expect("built-in icon");

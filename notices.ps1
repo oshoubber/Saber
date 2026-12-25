@@ -1,5 +1,7 @@
 #Requires -Version 7.0
-
+param([switch]$Store)
+$featureArgs = @()
+if ($Store) { $featureArgs += '--no-default-features' }
 $ErrorActionPreference = 'Stop'
 $target = 'x86_64-pc-windows-msvc'
 $manifest = Join-Path $PSScriptRoot 'Cargo.toml'
@@ -8,7 +10,7 @@ $assets = Join-Path $PSScriptRoot 'assets'
 $lockHash = (Get-FileHash -LiteralPath $lockfile -Algorithm SHA256).Hash
 
 function Get-CargoPackages([string] $edges) {
-    $packages = cargo tree --manifest-path $manifest --offline --locked --target $target `
+    $packages = cargo tree @featureArgs --manifest-path $manifest --offline --locked --target $target `
         --edges $edges --prefix none --format '{p}'
     if ($LASTEXITCODE -ne 0) {
         throw "Cargo could not read the locked $edges dependency graph."
@@ -24,7 +26,7 @@ function Get-CargoPackages([string] $edges) {
 
 $runtime = @(Get-CargoPackages 'normal' | Sort-Object -Unique)
 $all = @(Get-CargoPackages 'normal,build' | Sort-Object -Unique)
-$cargoJson = cargo metadata --manifest-path $manifest --offline --locked `
+$cargoJson = cargo metadata @featureArgs --manifest-path $manifest --offline --locked `
     --format-version 1 --filter-platform $target
 if ($LASTEXITCODE -ne 0) {
     throw 'Cargo could not read cached package metadata.'
@@ -181,6 +183,15 @@ for ($i = 0; $i -lt $texts.Count; $i++) {
 }
 
 $destination = Join-Path $assets 'notices.txt'
+if ($Store) {
+    if ($gaps.Count) { throw ($gaps -join "`n") }
+    $directory = New-Item -ItemType Directory -Force -Path "$PSScriptRoot/target/store"
+    $destination = Join-Path $directory.FullName 'notices.txt'
+    $output.Insert(1, 'Media engines and their licenses are listed at the end of this file.')
+    foreach ($file in 'assets/SOURCE.txt','target/runtimes/README.txt','target/runtimes/LICENSE','assets/mpv-copyright.txt','assets/mpv-gpl.txt') {
+        $output.AddRange([string[]] @('', $file, '', (Get-Content -LiteralPath "$PSScriptRoot/$file" -Raw)))
+    }
+}
 $content = (($output -join "`n") -replace '(?m)[ \t]+$', '') + "`n"
 # Leave the embedded file untouched on identical builds so Cargo can reuse it.
 if (![IO.File]::Exists($destination) -or ![string]::Equals([IO.File]::ReadAllText($destination), $content, [StringComparison]::Ordinal)) {

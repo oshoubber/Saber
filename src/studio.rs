@@ -5,6 +5,7 @@ mod export;
 mod interaction;
 mod loading;
 mod panels;
+#[cfg(feature = "portable")]
 mod updates;
 
 use crate::{
@@ -114,8 +115,11 @@ impl Session {
     }
 }
 pub struct Studio {
+    #[cfg(feature = "portable")]
     updates: crate::updater::Client,
+    #[cfg(feature = "portable")]
     restored: Option<updates::Draft>,
+    #[cfg(feature = "portable")]
     ready: bool,
     player: Player,
     glass: Arc<Glass>,
@@ -151,16 +155,23 @@ impl Studio {
         file: Option<PathBuf>,
         ctx: &Context,
     ) -> Self {
+        #[cfg(not(feature = "portable"))]
+        let _ = ctx;
+        #[cfg(feature = "portable")]
         let restored = crate::updater::handoff::restored_session()
             .and_then(|s| serde_json::from_str::<updates::Draft>(&s).ok());
+        #[cfg(feature = "portable")]
         let file = file.or_else(|| restored.as_ref().map(|draft| draft.path.clone()));
         let settings = Preferences::load();
         Self {
             player,
             glass,
             gpu,
+            #[cfg(feature = "portable")]
             updates: crate::updater::Client::new(ctx),
+            #[cfg(feature = "portable")]
             ready: false,
+            #[cfg(feature = "portable")]
             restored,
             settings,
             saved: settings,
@@ -579,12 +590,22 @@ impl Studio {
         if icon_button(
             ui,
             t,
-            center(w - 264., y, 40., 40.),
+            center(
+                w - if cfg!(feature = "portable") {
+                    264.
+                } else {
+                    222.
+                },
+                y,
+                40.,
+                40.,
+            ),
             Icon::Keys,
             "Keyboard shortcuts  ·  F1",
         ) {
             self.show(ui.ctx(), Page::Keys);
         }
+        #[cfg(feature = "portable")]
         if let Some(version) = &self.updates.view.version {
             let c = pos2(w - 222., y);
             let clicked = icon_button(
@@ -866,6 +887,7 @@ impl eframe::App for Studio {
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         shell::pointer::update(&ctx);
+        #[cfg(feature = "portable")]
         self.updates
             .poll(&ctx, self.export.is_none() && !self.pending(), || {
                 Ok(serde_json::to_string(
@@ -875,7 +897,11 @@ impl eframe::App for Studio {
                         .map(|s| updates::Draft::from_session(s, self.muted)),
                 )?)
             });
+        #[cfg(feature = "portable")]
         let updating = self.updates.modal();
+        #[cfg(not(feature = "portable"))]
+        let updating = false;
+        #[cfg(feature = "portable")]
         if updating
             && self.updates.view.phase.busy()
             && self.updates.view.phase != crate::updater::Phase::Restarting
@@ -974,16 +1000,23 @@ impl eframe::App for Studio {
                 self.toast(ui, r);
             }
         });
+        #[cfg(feature = "portable")]
         if !self.ready && self.requested.is_none() && !self.pending() {
             self.ready = true;
             crate::updater::handoff::startup_ready();
         }
         if updating {
+            #[cfg(feature = "portable")]
             self.update_dialog(&ctx);
         } else if self.panel.is_some() {
             self.dialog(&ctx);
         }
         if self.requested.is_some() && !self.pending() {
+            ctx.request_repaint();
+        }
+        // A paused offscreen editor has no system input to advance capture.
+        #[cfg(all(feature = "qa", not(feature = "portable")))]
+        if std::env::var_os("SABER_STORE_QA").is_some() {
             ctx.request_repaint();
         }
         if self.saved != self.settings && !ctx.input(|i| i.pointer.any_down()) {

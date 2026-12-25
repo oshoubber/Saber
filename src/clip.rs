@@ -3,7 +3,8 @@ use std::path::PathBuf;
 
 /// The right boundary is exclusive. Positions are presentation timestamps,
 /// never frame indices multiplied by an assumed constant frame duration.
-#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg_attr(feature = "portable", derive(serde::Serialize, serde::Deserialize))]
 pub struct Range {
     pub start: f64,
     pub end: f64,
@@ -137,13 +138,15 @@ impl Source {
             .into_owned()
     }
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "portable", derive(serde::Serialize, serde::Deserialize))]
 pub enum Encoding {
     Auto,
     Encode,
     Archive,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "portable", derive(serde::Serialize, serde::Deserialize))]
 pub struct Options {
     pub encoding: Encoding,
     pub scale: u8,

@@ -235,6 +235,7 @@ impl Studio {
             self.last_folder.clone(),
         ));
         self.playing = false;
+        #[cfg(feature = "portable")]
         self.restore_update();
         if motion {
             load.reveal = Some(Instant::now());

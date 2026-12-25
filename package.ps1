@@ -1,6 +1,6 @@
 #Requires -Version 7.0
 [CmdletBinding()]
-param([string]$OutputFile='dist\Saber.exe',[switch]$QA)
+param([string]$OutputFile='dist\Saber.exe',[switch]$QA,[switch]$PrepareEngines,[switch]$Offline)
 $ErrorActionPreference='Stop'
 Push-Location $PSScriptRoot
 try{
@@ -10,14 +10,21 @@ try{
         return $true
     }
     function Get-SaberArchive([string]$url,[string]$hash,[string]$file){
-        if(!(Test-Path -LiteralPath $file)){Invoke-WebRequest -Uri $url -OutFile $file}
+        if(!(Test-Path -LiteralPath $file)){
+            if($Offline){throw "Offline build requires cached $file"}
+            Invoke-WebRequest -Uri $url -OutFile $file
+        }
         if(!(Test-SaberHash $file $hash)){throw "Missing $file"}
     }
     $ffhash='ED8F66CB877087A96F5BBB40A2944F0E764F2AD8870D5CB647360D912E62BC07'
     $mpvhash='0CDEA144D82472C0FA7B74E6184D30CBEA123D2BCAD9F4F8DEC9BDED4FCCB62A'
-    $options=if($QA){@('--features','qa')}else{@()}
-    cargo build --release --locked @options
-    if($LASTEXITCODE){throw 'Build failed'}
+    if(!$PrepareEngines){
+        $options=@()
+        if($QA){$options+='--features','qa'}
+        if($Offline){$options+='--offline'}
+        cargo build --release --locked @options
+        if($LASTEXITCODE){throw 'Build failed'}
+    }
     New-Item -Type Directory -Path target\runtimes -Force | Out-Null
     $seven=Get-Command 7z.exe -ErrorAction SilentlyContinue
     $tool=if($seven){$seven.Source}else{'C:\Program Files\PeaZip\res\bin\7z\7z.exe'}
@@ -30,12 +37,14 @@ try{
     # Older checkouts used the full build. Replace only that known build.
     $ff='target\runtimes\ffmpeg.exe'
     $old='3AB4A9C404504EBFF6662D6A48661DB952F88EE7FB7D5949A711CAD7A763B2CF'
-    if(!(Test-Path -LiteralPath $ff) -or (Get-FileHash $ff).Hash -eq $old){
+    if(!(Test-Path -LiteralPath $ff) -or !(Test-Path 'target\runtimes\LICENSE') -or
+        !(Test-Path 'target\runtimes\README.txt') -or (Get-FileHash $ff).Hash -eq $old){
         Get-SaberArchive 'https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.7z' '835b9a733445ba7a56a37a26cf7bde84e2f3ce7da2a8ec984276bb2abb1b922c' 'target\runtimes\essentials.7z'
         & $tool e target\runtimes\essentials.7z -r ffmpeg.exe LICENSE README.txt -otarget\runtimes -y
         if($LASTEXITCODE){throw 'FFmpeg extraction failed'}
     }
     if(!(Test-SaberHash $ff $ffhash)){throw 'FFmpeg missing'}
+    if($PrepareEngines){return}
     .\notices.ps1
 
     # One solid stream lets the second engine reuse matching FFmpeg code.

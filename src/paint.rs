@@ -127,6 +127,7 @@ pub enum Icon {
     Fullscreen,
     Preview,
     Reset,
+    #[cfg(feature = "portable")]
     Download,
     Export,
     Folder,
@@ -263,6 +264,7 @@ pub fn symbol(p: &Painter, c: Pos2, icon: Icon, size: f32, ink: Color32) {
             line(&[(6., -8.), (9., -8.), (9., 8.), (6., 8.)]);
             solid(&[(-3., -5.), (5., 0.), (-3., 5.)]);
         }
+        #[cfg(feature = "portable")]
         Download => {
             line(&[(-8., 8.), (8., 8.)]);
             line(&[(0., -9.), (0., 3.)]);

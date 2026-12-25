@@ -1,5 +1,30 @@
 use super::*;
 impl Studio {
+    #[cfg(not(feature = "portable"))]
+    fn about(&self, ui: &mut Ui, _t: Skin, r: Rect) {
+        let p = ui.painter();
+        let x = r.left();
+        let y = r.top();
+        title(p, x, y, "About Saber", 17.);
+        label(
+            p,
+            pos2(r.right(), y),
+            Align2::RIGHT_CENTER,
+            concat!("v", env!("CARGO_PKG_VERSION")),
+            font(14.),
+            SOFT,
+        );
+        title(p, x, y + 42., "Microsoft Store edition", 15.);
+        label(
+            p,
+            pos2(x, y + 72.),
+            Align2::LEFT_CENTER,
+            "The Microsoft Store manages updates.",
+            font(14.),
+            SOFT,
+        );
+    }
+
     pub(super) fn dialog(&mut self, ctx: &Context) {
         let t = self.skin();
         let panel = self.panel.as_mut().unwrap();

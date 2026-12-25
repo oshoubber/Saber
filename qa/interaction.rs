@@ -14,6 +14,11 @@ impl DroppedFile for Sample {
     }
 }
 pub(super) fn drive(app: &mut Studio, ctx: &Context, input: &mut RawInput) {
+    #[cfg(not(feature = "portable"))]
+    if let Some(dir) = std::env::var_os("SABER_STORE_QA") {
+        store_frames(app, ctx, input, dir.into());
+        return;
+    }
     if let Some(dir) = std::env::var_os("SABER_FROST_TEST") {
         frost_input(ctx, input, dir.into());
         return;
@@ -200,16 +205,7 @@ fn frost_input(ctx: &Context, input: &mut RawInput, dir: PathBuf) {
         Key::B => (pos2(760.5, 327.), &[]),
         Key::D => (pos2(894., 327.), &[false]),
         Key::F8 => {
-            ctx.request_screenshot(move |image| {
-                let mut data =
-                    format!("P6\n{} {}\n255\n", image.width(), image.height()).into_bytes();
-                for pixel in image.pixels() {
-                    data.extend_from_slice(&pixel.to_array()[..3]);
-                }
-                let tmp = dir.join("frame.tmp");
-                fs::write(&tmp, data).unwrap();
-                fs::rename(tmp, dir.join("frame.ppm")).unwrap();
-            });
+            save_frame(ctx, dir.join("frame.ppm"));
             return;
         }
         _ => return,
@@ -347,4 +343,90 @@ fn scrub_input(input: &mut RawInput) {
             modifiers: Modifiers::NONE,
         });
     }
+}
+
+fn save_frame(ctx: &Context, path: PathBuf) {
+    ctx.request_screenshot(move |image| {
+        let mut data = format!("P6\n{} {}\n255\n", image.width(), image.height()).into_bytes();
+        for pixel in image.pixels() {
+            data.extend_from_slice(&pixel.to_array()[..3]);
+        }
+        let tmp = path.with_extension("tmp");
+        fs::write(&tmp, data).unwrap();
+        fs::rename(tmp, path).unwrap();
+    });
+}
+
+// Use the same player, dialogs and export worker as the Store build. No OS input.
+#[cfg(not(feature = "portable"))]
+fn store_frames(app: &mut Studio, ctx: &Context, input: &mut RawInput, dir: PathBuf) {
+    input.focused = true;
+    input.events.clear();
+    if let Some(error) = &app.error {
+        fs::write(dir.join("error.txt"), error).unwrap();
+        ctx.send_viewport_cmd(ViewportCommand::Close);
+        return;
+    }
+    let step = STEP.get();
+    if step.is_multiple_of(5) {
+        let frames = app
+            .session
+            .as_ref()
+            .map(|s| s.frames.iter().flatten().count());
+        let status = format!(
+            "Step {step}, loading {}, filmstrip {frames:?}",
+            app.loading.is_some()
+        );
+        let log = dir.join("progress.txt");
+        if fs::read_to_string(&log).ok().as_ref() != Some(&status) {
+            fs::write(log, status).unwrap();
+        }
+    }
+    match step {
+        25 => save_frame(ctx, dir.join("01-welcome.ppm")),
+        30 => app.requested = Some(dir.join("Videos/Alpine light.mp4")),
+        35 if app.loading.is_some()
+            || app
+                .session
+                .as_ref()
+                .is_none_or(|s| s.frames.iter().any(Option::is_none)) =>
+        {
+            return;
+        }
+        36 => {
+            let s = app.session.as_mut().unwrap();
+            s.remember();
+            s.range.set_start(2.);
+            s.range.set_end(10.);
+            app.seek(6.);
+        }
+        90 => save_frame(ctx, dir.join("02-trim.ppm")),
+        95 => {
+            let s = app.session.as_mut().unwrap();
+            // The test's working directory contains the actual export destination.
+            s.folder = PathBuf::from("Videos");
+            s.options.set_scale(75);
+            app.show(ctx, Page::Export);
+        }
+        130 => save_frame(ctx, dir.join("03-export.ppm")),
+        135 => app.show(ctx, Page::More),
+        170 => save_frame(ctx, dir.join("04-options.ppm")),
+        175 => app.show(ctx, Page::Keys),
+        210 => save_frame(ctx, dir.join("05-shortcuts.ppm")),
+        215 => app.show(ctx, Page::Export),
+        220 => app.start_export(ctx),
+        225 if app.export.is_some() => {
+            return;
+        }
+        226 => {
+            if app.receipt.is_some() {
+                fs::write(dir.join("passed"), "Export complete").unwrap();
+            }
+            ctx.send_viewport_cmd(ViewportCommand::Close);
+        }
+        _ => {}
+    }
+    STEP.set(step + 1);
+    // Let transitions and the decoder advance in the offscreen QA window.
+    std::thread::sleep(std::time::Duration::from_millis(14));
 }
